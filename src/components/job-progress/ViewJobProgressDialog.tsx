@@ -195,7 +195,7 @@ const nextStepSchema = z.object({
   dueDate: z.date().optional().nullable(),
   jmsNo: z.string().optional(),
 }).refine(data => {
-    if (data.name === 'JMS Hard copy submitted') {
+    if (['JMS Hard copy submitted', 'JMS created', 'JMS no created'].includes(data.name)) {
         return true;
     }
     return !!data.assigneeId;
@@ -238,22 +238,22 @@ const AddNextStepForm = ({ job, currentStep, onCancel, onSave }: { job: JobProgr
         addAndCompleteStep(job.id, currentStep.id, completionComment, undefined, data.jmsNo ? { jmsNo: data.jmsNo } : undefined, {
             ...data,
             dueDate: data.dueDate?.toISOString() || null,
-            assigneeId: data.assigneeId || null,
+            assigneeId: ['JMS created', 'JMS no created'].includes(data.name) ? user?.id || null : data.assigneeId || null,
         });
         onSave();
     };
 
     return (
-        <div className="p-4 border rounded-md mt-2 bg-muted/20">
-            <h5 className="font-semibold text-sm mb-2">Complete Step &amp; Define Next Action</h5>
+        <div className="p-4 border border-blue-200 rounded-xl mt-2 bg-blue-50">
+            <h5 className="font-semibold text-sm mb-2">Complete current step &amp; assign next</h5>
             
-            <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-3">
-                <div className="space-y-1">
+            <form onSubmit={form.handleSubmit(handleFormSubmit)} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1 sm:col-span-2">
                     <Label className="text-xs">Completion Notes (Optional)</Label>
                     <Textarea value={completionComment} onChange={e => setCompletionComment(e.target.value)} rows={2} />
                 </div>
                 <div className="space-y-1">
-                    <Label className="text-xs">Next Step Name</Label>
+                    <Label className="text-xs">Next step</Label>
                     <Controller
                         name="name"
                         control={form.control}
@@ -282,7 +282,8 @@ const AddNextStepForm = ({ job, currentStep, onCancel, onSave }: { job: JobProgr
                                 {form.formState.errors.jmsNo && <p className="text-xs text-destructive">{form.formState.errors.jmsNo.message}</p>}
                             </div>
                          )}
-                         {nextStepName !== 'JMS Hard copy submitted' && (
+                         {['JMS created', 'JMS no created'].includes(nextStepName) && <p className="rounded-md bg-white p-3 text-sm text-blue-900"><strong>Assignee: {user?.name}</strong><br />Automatically assigned to you and acknowledged.</p>}
+                         {!['JMS Hard copy submitted', 'JMS created', 'JMS no created'].includes(nextStepName) && (
                             <div className="space-y-1">
                                 <Label className="text-xs">Assign To</Label>
                                 <Controller
@@ -305,7 +306,7 @@ const AddNextStepForm = ({ job, currentStep, onCancel, onSave }: { job: JobProgr
                             </div>
                          )}
                          <div className="space-y-1">
-                            <Label className="text-xs">Description (Optional)</Label>
+                            <Label className="text-xs">Handover note (Optional)</Label>
                             <Textarea {...form.register('description')} rows={2}/>
                         </div>
                         <div className="space-y-1">
@@ -315,10 +316,10 @@ const AddNextStepForm = ({ job, currentStep, onCancel, onSave }: { job: JobProgr
                     </>
                  )}
 
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
                     <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
                     <Button type="submit" size="sm" disabled={!nextStepName}>
-                        {nextStepName === 'JMS Hard copy submitted' ? 'Complete & Finalize JMS' : 'Complete & Assign Next'}
+                        {nextStepName === 'JMS Hard copy submitted' ? 'Complete & Finalize JMS' : 'Complete & hand over'}
                     </Button>
                 </div>
             </form>
@@ -391,7 +392,7 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
       const onHeaderSubmit = (data: JobDetailsFormValues) => {
           updateJobProgress(job.id, {
               ...data,
-              amount: data.amount || null,
+              amount: data.amount ?? undefined,
               dateFrom: data.dateFrom?.toISOString() || null,
               dateTo: data.dateTo?.toISOString() || null,
           });
@@ -434,17 +435,16 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
         setEditingStepName('');
     };
 
-    const commentsArray = Array.isArray(job.comments) 
-      ? job.comments 
-      : Object.values(job.comments || {});
     
     return (
         <>
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
-            <DialogContent className="max-w-4xl h-[90vh] flex flex-col" onInteractOutside={(e) => e.preventDefault()}>
-                <DialogHeader>
+            <DialogContent className="w-[calc(100%-1rem)] max-w-5xl max-h-[94dvh] flex flex-col gap-4 text-slate-900" onInteractOutside={(e) => e.preventDefault()}>
+                <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+                <DialogHeader className="text-left">
+                    <p className="text-xl font-bold text-blue-950 mb-2">JMS details &amp; workflow</p>
                     <form onSubmit={form.handleSubmit(onHeaderSubmit)}>
-                         <div className="flex justify-between items-start">
+                         <div className="flex flex-wrap justify-between items-start gap-2 pr-5">
                             <div className="flex-1 pr-4">
                                 {isEditingHeader ? (
                                     <div className="space-y-1 mb-2">
@@ -458,13 +458,13 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
                             </div>
                             <div className="flex items-center gap-2">
                                 {canEditJob && !isEditingHeader && (
-                                    <Button type="button" variant="ghost" size="icon" onClick={() => setIsEditingHeader(true)}><Edit className="h-4 w-4" /></Button>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setIsEditingHeader(true)}><Edit className="h-4 w-4 mr-1" />Edit job details</Button>
                                 )}
                                 <Badge variant={job.status === 'Completed' ? 'success' : 'secondary'}>{job.status}</Badge>
                             </div>
                         </div>
                         
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm pt-2">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mt-3 p-4 rounded-xl border border-blue-100 bg-slate-50">
                             {isEditingHeader ? (
                                 <>
                                     <div className="space-y-1"><Label>Project</Label><Controller name="projectId" control={form.control} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{projects.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>)}/></div>
@@ -497,10 +497,10 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
                         )}
                     </form>
                 </DialogHeader>
-                 <ScrollArea className="flex-1 -mx-6 px-6">
-                    <div className="relative p-6">
-                        <div className="absolute left-10 top-0 bottom-0 w-0.5 bg-border -z-10" />
-                        <div className="space-y-8">
+                 <section aria-label="Step history"><div className="my-4 rounded-lg bg-blue-50 px-4 py-3 text-sm flex flex-wrap gap-4"><span className="text-green-700">{job.steps.filter(s => s.status === 'Completed').length} completed</span><span className="text-blue-700">{job.steps.filter(s => s.status === 'Acknowledged').length} in progress</span><span className="text-amber-700">{job.steps.filter(s => s.status === 'Pending').length} awaiting acknowledgement</span></div><h3 className="text-lg font-bold text-blue-950">Step history</h3><p className="text-sm text-slate-500">Assignments, updates and handovers in order</p>
+                    <div className="relative py-4 pl-5 sm:pl-7">
+                        <div className="absolute left-2 sm:left-4 top-4 bottom-4 w-0.5 bg-blue-100" />
+                        <div className="space-y-4">
                             {job.steps.map((step, index) => {
                                 const assignee = users.find(u => u.id === step.assigneeId);
                                 const assigner = index === 0 ? creator : users.find(u => u.id === job.steps[index - 1]?.completedBy);
@@ -523,12 +523,12 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
                                 const reassigner = reassignment ? users.find(u => u.id === reassignment.reassignedBy) : null;
 
                                 return (
-                                    <div key={step.id} className="relative flex items-start gap-6">
-                                        <div className="absolute left-[-11px] top-1 h-5 w-5 rounded-full bg-card border-2 border-primary flex items-center justify-center">
+                                    <div key={step.id} className="relative flex items-start gap-3">
+                                        <div className="absolute left-[-21px] top-4 h-5 w-5 rounded-full bg-card border-2 border-primary flex items-center justify-center">
                                             <Icon className={cn("h-3 w-3", statusConfig[step.status]?.color)} />
                                         </div>
-                                        <div className="flex-1">
-                                            <div className="p-4 border rounded-lg bg-card shadow-sm">
+                                        <div className="flex-1 min-w-0">
+                                            <div className={cn("p-4 border rounded-xl shadow-sm", step.status === 'Completed' ? "border-green-200 bg-green-50/30" : step.status === 'Acknowledged' ? "border-blue-300 bg-white" : "border-amber-200 bg-amber-50/20")}>
                                                 <div className="flex justify-between items-start gap-4">
                                                     <div>
                                                         <div className="flex items-center gap-2">
@@ -551,7 +551,7 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
                                                 </div>
 
                                                 <div className="mt-3 pt-3 border-t text-sm space-y-2">
-                                                    <p className="flex items-center gap-2">
+                                                    <p className="flex flex-wrap items-center gap-2">
                                                         <strong>Assignee:</strong> 
                                                         {assignee ? (
                                                             <span className="flex items-center gap-1"><Avatar className="h-5 w-5"><AvatarImage src={assignee.avatar} /><AvatarFallback>{assignee.name.charAt(0)}</AvatarFallback></Avatar>{assignee.name}{assignee.status === 'locked' ? ' (Locked)' : assignee.status === 'deactivated' ? ' (Access removed)' : ''}</span>
@@ -569,13 +569,14 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
                                                             <p className="flex items-center gap-1.5">
                                                                 <UserRoundCog className="h-3 w-3 text-blue-600"/>
                                                                 Reassigned by <Avatar className="h-4 w-4"><AvatarImage src={reassigner.avatar} /><AvatarFallback>{reassigner.name.charAt(0)}</AvatarFallback></Avatar>
-                                                                <strong>{reassigner.name}</strong> on {format(parseISO(reassignment.reassignedAt), 'dd MMM, p')}
+                                                                <strong>{reassigner.name}</strong> · {users.find(u => u.id === reassignment.fromUserId)?.name || 'Unassigned'} → {users.find(u => u.id === reassignment.toUserId)?.name || 'Unassigned'} on {format(parseISO(reassignment.reassignedAt), 'dd MMM, p')}
                                                             </p>
                                                             {reassignment.reason && <p className="mt-1 pl-1 border-l-2 ml-1.5 pl-2">{reassignment.reason}</p>}
                                                         </div>
                                                     )}
                                                     <div className="pt-1 text-xs text-muted-foreground space-y-1">
-                                                        {step.acknowledgedAt && <p className="flex items-center gap-1.5"><CheckCircle className="h-3 w-3 text-blue-500"/>Acknowledged on {format(parseISO(step.acknowledgedAt), 'dd MMM yyyy, p')}</p>}
+                                                        {step.dueDate && <p className="text-amber-800">Due: {format(parseISO(step.dueDate), 'dd MMM yyyy')}</p>}
+                                                        {step.acknowledgedAt && <p className="flex items-center gap-1.5"><CheckCircle className="h-3 w-3 text-blue-500"/>Acknowledged by {assignee?.name || 'assignee'} on {format(parseISO(step.acknowledgedAt), 'dd MMM yyyy, p')}</p>}
                                                         {step.completedAt && <p className="flex items-center gap-1.5"><CheckCircle className="h-3 w-3 text-green-500"/>Completed by {users.find(u => u.id === step.completedBy)?.name} on {format(parseISO(step.completedAt), 'dd MMM yyyy, p')}</p>}
                                                     </div>
                                                 </div>
@@ -589,9 +590,9 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
                                                 )}
                                                 
                                                 {commentsArray.length > 0 && (
-                                                    <Accordion type="single" collapsible className="w-full mt-2 text-xs">
+                                                    <Accordion type="single" collapsible defaultValue="comments" className="w-full mt-2 text-xs">
                                                         <AccordionItem value="comments" className="border-none">
-                                                            <AccordionTrigger className="p-0 hover:no-underline text-blue-600"><div className="flex items-center gap-1"><MessageSquare className="h-3 w-3" /> View Comments ({commentsArray.length})</div></AccordionTrigger>
+                                                            <AccordionTrigger className="p-0 hover:no-underline text-blue-600"><div className="flex items-center gap-1"><MessageSquare className="h-3 w-3" /> Activity & comments ({commentsArray.length})</div></AccordionTrigger>
                                                             <AccordionContent className="pt-2">
                                                                 <div className="space-y-2">
                                                                     {commentsArray.map((c, i) => {
@@ -614,6 +615,8 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
                                                     </Accordion>
                                                 )}
 
+                                                {step.completionDetails?.notes && <div className="mt-3 rounded-lg bg-green-100/60 p-3 text-sm whitespace-pre-wrap"><strong>Completion note: </strong>{step.completionDetails.notes}</div>}
+                                                {step.status === 'Completed' && job.steps[index + 1] && <p className="mt-3 text-sm text-green-800">Handed over to <strong>{users.find(u => u.id === job.steps[index + 1].assigneeId)?.name || 'Unassigned'}</strong> → Step {index + 2}: {job.steps[index + 1].name}</p>}
                                                 <div className="mt-4">
                                                      {canAcknowledge && (
                                                         <Button onClick={() => updateJobStepStatus(job.id, step.id, 'Acknowledged')} className="w-full">
@@ -636,8 +639,9 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
                             })}
                         </div>
                     </div>
-                </ScrollArea>
-                <DialogFooter className="justify-between pt-4 mt-auto">
+                </section>
+                </div>
+                <DialogFooter className="justify-between pt-4 border-t shrink-0">
                     <div className="flex gap-2">
                         {user?.role === 'Admin' && (
                             <AlertDialog>

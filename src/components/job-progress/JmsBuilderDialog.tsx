@@ -165,7 +165,7 @@ export default function JmsBuilderDialog({ isOpen, setIsOpen, job }: JmsBuilderD
             ...formattedData,
             steps: [{
                 name: 'JMS created',
-                assigneeId: data.assigneeId,
+                assigneeId: user?.id || null,
                 description: 'Initial step from builder',
                 dueDate: null,
             }],
@@ -261,15 +261,7 @@ export default function JmsBuilderDialog({ isOpen, setIsOpen, job }: JmsBuilderD
              <div><Label>Start Date</Label><Controller name="dateFrom" control={form.control} render={({ field }) => <DatePickerInput value={field.value ?? undefined} onChange={field.onChange} />} /></div>
              <div><Label>End Date</Label><Controller name="dateTo" control={form.control} render={({ field }) => <DatePickerInput value={field.value ?? undefined} onChange={field.onChange} />} /></div>
               {!isEditMode && (
-                <div><Label>Initial Assignee</Label>
-                    <Controller control={form.control} name="assigneeId" render={({ field }) => (
-                         <Select value={field.value} onValueChange={field.onChange}>
-                             <SelectTrigger><SelectValue placeholder="Select assignee..." /></SelectTrigger>
-                             <SelectContent>{assignableUsers.map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent>
-                         </Select>
-                    )} />
-                    {form.formState.errors.assigneeId && <p className="text-destructive text-xs mt-1">{form.formState.errors.assigneeId.message}</p>}
-                </div>
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm"><strong>Assignee: {user?.name}</strong><p>Automatically assigned to you and acknowledged.</p></div>
             )}
           </div>
 

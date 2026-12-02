@@ -41,7 +41,7 @@ const jobStepSchema = z.object({
   description: z.string().optional(),
   dueDate: z.date().optional().nullable(),
 }).refine(data => {
-    if (data.name === 'JMS Hard copy submitted') {
+    if (['JMS Hard copy submitted', 'JMS created', 'JMS no created'].includes(data.name)) {
         return true;
     }
     return !!data.assigneeId;
@@ -135,6 +135,7 @@ export default function CreateJobDialog({ isOpen, setIsOpen }: Props) {
         dateTo: data.dateTo?.toISOString() || null,
         steps: data.steps.map(step => ({
             ...step,
+            assigneeId: ['JMS created', 'JMS no created'].includes(step.name) ? user?.id || null : step.assigneeId || null,
             dueDate: step.dueDate?.toISOString() || null
         }))
     });
@@ -161,9 +162,9 @@ export default function CreateJobDialog({ isOpen, setIsOpen }: Props) {
     setIsOpen(open);
   };
 
-  const StepFields = ({ fieldName, title }: { fieldName: `steps.0`; title: string }) => {
+  const renderStepFields = (fieldName: `steps.0`, title: string) => {
     return (
-      <div className="border p-4 rounded-md space-y-3 bg-muted/50">
+      <div className="border border-blue-200 p-4 rounded-xl space-y-4 bg-blue-50/60">
         <h4 className="font-semibold text-sm">{title}</h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1">
@@ -187,7 +188,7 @@ export default function CreateJobDialog({ isOpen, setIsOpen }: Props) {
               )}
             />
           </div>
-          <div className="space-y-1">
+          {['JMS created', 'JMS no created'].includes(watchedStepName) ? <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm"><strong>Assignee: {user?.name}</strong><p className="mt-1 text-xs text-blue-700">Automatically assigned to you and acknowledged when created.</p></div> : <div className="space-y-1">
             <Label>Assign To</Label>
             <Controller
               control={form.control}
@@ -208,7 +209,7 @@ export default function CreateJobDialog({ isOpen, setIsOpen }: Props) {
               )}
             />
              {form.formState.errors.steps?.[0]?.assigneeId && <p className="text-xs text-destructive mt-1">{form.formState.errors.steps[0].assigneeId.message}</p>}
-          </div>
+          </div>}
         </div>
         <div className="space-y-1">
           <Label>Description (Optional)</Label>
@@ -229,15 +230,16 @@ export default function CreateJobDialog({ isOpen, setIsOpen }: Props) {
   return (
     <>
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-2xl h-full sm:h-auto sm:max-h-[90vh] flex flex-col">
+      <DialogContent className="w-[calc(100%-1rem)] sm:max-w-2xl max-h-[94dvh] flex flex-col gap-4 text-slate-900">
         <DialogHeader>
           <DialogTitle>Create New JMS</DialogTitle>
-          <DialogDescription>Define the job description and its first step to begin the workflow.</DialogDescription>
+          <DialogDescription>Define the job and begin its workflow.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-          <ScrollArea className="flex-1 pr-6 -mr-6">
+          <div className="flex-1 min-h-0 overflow-y-auto pr-2 pb-4">
             <div className="space-y-4">
+              <h3 className="font-semibold text-lg text-blue-950">01  Job details</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1 md:col-span-2">
                     <Label htmlFor="title" className="font-semibold">Job Description</Label>
@@ -320,10 +322,10 @@ export default function CreateJobDialog({ isOpen, setIsOpen }: Props) {
               </div>
 
               <div className="space-y-4">
-                <StepFields fieldName="steps.0" title="Initial Step" />
+                {renderStepFields('steps.0', '02  First step & assignee')}
               </div>
             </div>
-          </ScrollArea>
+          </div>
           <DialogFooter className="pt-4 border-t">
             <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
             <Button type="submit">Create JMS</Button>

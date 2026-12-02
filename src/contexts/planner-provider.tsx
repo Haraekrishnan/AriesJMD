@@ -63,7 +63,7 @@ type PlannerContextType = {
   saveVehicleUsageRecord: (monthKey: string, vehicleId: string, data: any, expectedSnapshot: string) => Promise<void>;
   lockVehicleUsageSheet: (monthKey: string, vehicleId: string) => void;
   unlockVehicleUsageSheet: (monthKey: string, vehicleId: string) => void;
-  createJobProgress: (data: Omit<JobProgress, 'id' | 'creatorId' | 'createdAt' | 'lastUpdated' | 'status'> & { steps: Omit<JobStep, 'id' | 'status'>[] }) => void;
+  createJobProgress: (data: Omit<JobProgress, 'id' | 'creatorId' | 'createdAt' | 'lastUpdated' | 'status' | 'steps'> & { steps: Omit<JobStep, 'id' | 'status'>[] }) => void;
   updateJobProgress: (jobId: string, data: Partial<Omit<JobProgress, 'id' | 'steps' | 'creatorId' | 'createdAt'>>) => void;
   deleteJobProgress: (jobId: string) => void;
   updateJobStep: (jobId: string, stepId: string, newStepData: Partial<JobStep>) => void;
@@ -538,9 +538,11 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
         const now = new Date().toISOString();
         
         const stepsWithIds = (data.steps || []).map((step: any, index: number) => {
-            const isSelfAssigning = !!(step.assigneeId && step.assigneeId === user.id);
+            const assigneeId = ['JMS created', 'JMS no created'].includes(step.name) ? user.id : step.assigneeId;
+            const isSelfAssigning = assigneeId === user.id;
             return {
                 ...step,
+                assigneeId,
                 id: `step-${index}`,
                 status: isSelfAssigning ? 'Acknowledged' : 'Pending' as JobStepStatus,
                 acknowledgedAt: isSelfAssigning ? now : null,
@@ -726,12 +728,13 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
         }
     
         // Default logic for creating a new step
-        const isSelfAssigning = !!(nextStepData.assigneeId && user && nextStepData.assigneeId === user.id);
+        const assigneeId = ['JMS created', 'JMS no created'].includes(nextStepData.name) ? user.id : nextStepData.assigneeId;
+        const isSelfAssigning = assigneeId === user.id;
     
         const newStep: JobStep = {
             ...nextStepData,
-            dueDate: nextStepData.dueDate?.toISOString() || null,
-            assigneeId: nextStepData.assigneeId || null,
+            dueDate: nextStepData.dueDate || null,
+            assigneeId: assigneeId || null,
             id: `step-${job.steps.length}`,
             status: isSelfAssigning ? 'Acknowledged' : 'Pending',
             acknowledgedAt: isSelfAssigning ? nowISO : null,
