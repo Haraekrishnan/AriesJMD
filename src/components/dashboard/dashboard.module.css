@@ -41,3 +41,29 @@
 :global(.dark) .dashboard { color: #e1ebff; background: transparent; --edge: #2b3e56; }
 :global(.dark) .panel, :global(.dark) .managementCard, :global(.dark) .pairedStats, :global(.dark) .teamTable th { background: #132238; }
 :global(.dark) .panelHeading { background: #182c46; }
+
+@media screen {
+.dashboard{background:none;--edge:#dbe5f1}
+
+.welcome{background:linear-gradient(105deg,#10294f 0%,#13488c 60%,#08768b);position:relative;isolation:isolate;border-radius:16px;color:white;padding:clamp(16px,1.6vw,26px);overflow:hidden}
+
+.welcome::before{content:"";position:absolute;inset:0;z-index:-1;background:url('/workspace-waves.svg') right center/cover no-repeat;opacity:.45}
+
+.dashboard .welcome h1{color:white}
+.dashboard .welcome p,.date small{color:#d0e7ff}
+.date svg{color:#88edff}
+
+.date{background:#ffffff12;border:1px solid #ffffff30;border-radius:12px;padding:10px 14px}
+
+.managementCard,.panel{border-radius:14px;box-shadow:0 2px 4px #18356206,0 7px 20px #18356206;background:white}
+
+.pairedStats{background:#f5f8fd;border:0;padding:12px 0}
+
+.pairedStats a:hover{text-decoration:underline;text-underline-offset:3px}
+
+.panelHeading{background:linear-gradient(90deg,#f5f9ff,#fff)}
+
+@media(max-width:640px){.welcome{flex-wrap:wrap;gap:8px}
+.date{padding:4px 0;border:0;background:none}
+}
+}

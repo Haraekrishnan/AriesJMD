@@ -25,7 +25,7 @@ import EditEventDialog from './EditEventDialog';
 import EventInstanceDialog from './EventInstanceDialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import formatDistanceToNow from 'date-fns/formatDistanceToNow';
+import { formatDistanceToNow } from 'date-fns/formatDistanceToNow';
 import { useAuth } from '@/contexts/auth-provider';
 import { usePlanner } from '@/contexts/planner-provider';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';

@@ -7,12 +7,14 @@ import styles from '@/components/planner/planner-dashboard.module.css';
 import PlannerDashboard from '@/components/planner/planner-dashboard';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { startOfMonth, parseISO } from 'date-fns';
+import DailyPlanner from '@/components/planner/DailyPlanner';
+import { format, isValid, startOfMonth, parseISO } from 'date-fns';
 import { useSearchParams, useRouter } from 'next/navigation';
 
 export default function PlannerPage() {
     const { user, users } = useAuth();
     const router = useRouter();
+    const [register,setRegister] = useState(false);
     const searchParams = useSearchParams();
 
     const [selectedUserId, setSelectedUserId] = useState<string>(() => {
@@ -22,12 +24,12 @@ export default function PlannerPage() {
 
     const [selectedDate, setSelectedDate] = useState<Date | undefined>(() => {
         const urlDate = searchParams.get('date');
-        return urlDate ? parseISO(urlDate) : new Date();
+        return urlDate && isValid(parseISO(urlDate)) ? parseISO(urlDate) : new Date();
     });
 
     const [currentMonth, setCurrentMonth] = useState(() => {
         const urlDate = searchParams.get('date');
-        return urlDate ? startOfMonth(parseISO(urlDate)) : startOfMonth(new Date());
+        return urlDate && isValid(parseISO(urlDate)) ? startOfMonth(parseISO(urlDate)) : startOfMonth(new Date());
     });
     
     const visibleUsers = useMemo(() => plannerVisibleUsers(user, users), [user, users]);
@@ -40,7 +42,15 @@ export default function PlannerPage() {
         router.push(`/planner?userId=${userId}`, { scroll: false });
     };
 
-    return (
+    if(!user)return null;
+    const requested=searchParams.get('userId')||'';
+    const initialOwner=requested==='all'||visibleUserIds.includes(requested)?requested:'';
+    const dateParam=searchParams.get('date');
+    const initialDay=dateParam&&isValid(parseISO(dateParam))?format(parseISO(dateParam),'yyyy-MM-dd'):format(new Date(),'yyyy-MM-dd');
+    return <>
+      <div hidden={register}><DailyPlanner key={JSON.stringify([user.id,initialOwner,initialDay])} uid={user.id} initialDay={initialDay} initialOwner={initialOwner} register={()=>setRegister(true)}/></div>
+      {register&&<div><button className="mb-3 text-sm font-semibold text-blue-600" onClick={()=>setRegister(false)}>Back to daily planner</button>
+
         <div 
           className={styles.page}
           
@@ -83,5 +93,6 @@ export default function PlannerPage() {
               setCurrentMonth={setCurrentMonth}
             />
         </div>
-    );
+    </div>}
+    </>;
 }

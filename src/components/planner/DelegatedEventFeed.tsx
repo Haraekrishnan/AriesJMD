@@ -8,8 +8,8 @@ import { format } from 'date-fns';
 import { parseISO } from 'date-fns';
 
 export default function DelegatedEventFeed() {
-  const { user, users } = useAuth();
-  const { plannerEvents, markPlannerEventAsViewed } = usePlanner();
+  const { user, users, markPlannerEventAsViewed } = useAuth();
+  const { plannerEvents } = usePlanner();
 
   const newDelegatedEvents = useMemo(() => {
     if (!user) return [];

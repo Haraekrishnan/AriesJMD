@@ -2,6 +2,7 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
+import './workspace.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ClientProvider } from '@/contexts/client-provider';
 

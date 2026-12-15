@@ -14,7 +14,8 @@ import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { format, startOfDay } from 'date-fns';
+import { plannerRequest, stagedPlanner } from './daily-client';
+import { format, parseISO, startOfDay } from 'date-fns';
 import { PlusCircle, CalendarIcon, Users } from 'lucide-react';
 import { Label } from '../ui/label';
 import { PLANNER_CATEGORIES } from './planner-categories';
@@ -38,9 +39,12 @@ type EventFormValues = z.infer<typeof eventSchema>;
 interface CreateEventDialogProps {
   isDelegating?: boolean;
   isPlanning?: boolean;
+  initialDay?: string;
+  choices?: {id:string;name:string}[];
+  onCreated?: (day:string,userId:string)=>void;
 }
 
-export default function CreateEventDialog({ isDelegating = false, isPlanning = false }: CreateEventDialogProps) {
+export default function CreateEventDialog({ isDelegating = false, isPlanning = false, initialDay, choices, onCreated }: CreateEventDialogProps) {
   const { user, getVisibleUsers } = useAuth();
   const { addPlannerEvent } = usePlanner();
   const { toast } = useToast();
@@ -49,8 +53,9 @@ export default function CreateEventDialog({ isDelegating = false, isPlanning = f
 
   const assignableUsers = useMemo(() => {
     // Exclude Managers and Locked users from the delegation list
+    if(choices)return choices;
     return getVisibleUsers().filter(u => u.role !== 'Manager' && u.status !== 'locked');
-  }, [getVisibleUsers]);
+  }, [getVisibleUsers,choices]);
 
   const form = useForm<EventFormValues>({
     resolver: zodResolver(eventSchema),
@@ -64,17 +69,20 @@ export default function CreateEventDialog({ isDelegating = false, isPlanning = f
     if (isOpen) {
       form.reset({
         frequency: 'once',
+        date: initialDay && parseISO(initialDay)>=startOfDay(new Date()) ? parseISO(initialDay) : undefined,
         userId: isDelegating ? '' : user?.id,
         title: '',
         description: '',
         time: '', category: 'General', equipmentRef: '', location: '',
       });
     }
-  }, [isOpen, isDelegating, user, form]);
+  }, [isOpen, isDelegating, user?.id, form, initialDay]);
 
   const onSubmit = async (data: EventFormValues) => {
     try {
-    const result = await addPlannerEvent({
+    const {date,...event}=data;
+    const day=format(date,'yyyy-MM-dd');
+    const result = stagedPlanner ? await plannerRequest(user!.id,{action:'create',day,event}) : await addPlannerEvent({
       ...data,
       date: data.date.toISOString(),
       creatorId: user!.id,
@@ -87,6 +95,7 @@ export default function CreateEventDialog({ isDelegating = false, isPlanning = f
       description: `"${data.title}" has been added to the schedule.`,
     });
     setIsOpen(false);
+    onCreated?.(day,data.userId);
     if (result.emailWarning) toast({ variant: 'destructive', title: 'Email notification not sent', description: result.emailWarning });
     } catch { toast({ variant: 'destructive', title: 'Planning could not be saved', description: 'Your entries have been kept. Please try again.' }); }
   };

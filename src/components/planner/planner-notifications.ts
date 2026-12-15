@@ -4,19 +4,31 @@ import type { PlannerEvent, DailyPlannerComment } from '@/lib/types';
 export function plannerNotificationTotal(userId: string, events: PlannerEvent[], days: DailyPlannerComment[]): number {
   const unread = new Set<string>();
   const eligible = (e: PlannerEvent, day: string) => !e.removedOccurrences?.[day] && e.instanceStatuses?.[day] !== 'Not Applicable';
+  const byId = new Map<string, PlannerEvent>();
+  for (const event of events) if (!byId.has(event.id)) byId.set(event.id, event);
+  // An absent thread counts as a new assignment. A fully read thread does not.
+  const initialThreads = new Map<string, Map<string, boolean>>();
+  for (const block of days) {
+    if (block.plannerUserId !== userId || initialThreads.has(block.day)) continue;
+    const threads = new Map<string, boolean>();
+    initialThreads.set(block.day, threads);
+    for (const comment of Object.values(block.comments || {})) {
+      if (!comment?.eventId || comment.userId === userId) continue;
+      threads.set(comment.eventId, !!threads.get(comment.eventId) || !comment.viewedBy?.[userId]);
+    }
+  }
   for (const event of events) {
     if (!event.date || event.userId !== userId || event.creatorId === userId || event.viewedBy?.[userId]) continue;
     const date = parseISO(event.date); if (Number.isNaN(date.getTime())) continue;
     const day = format(date, 'yyyy-MM-dd');
-    const initial = days.find(b => b.day === day && b.plannerUserId === event.userId);
-    const thread = Object.values(initial?.comments || {}).filter(c => c.eventId === event.id && c.userId !== userId);
+    const threadUnread = initialThreads.get(day)?.get(event.id);
     // Later replies also update legacy event flags; do not resurrect a read initial assignment.
-    if (eligible(event, day) && (!thread.length || thread.some(c => !c.viewedBy?.[userId]))) unread.add(event.id + '_' + day);
+    if (eligible(event, day) && threadUnread !== false) unread.add(event.id + '_' + day);
   }
   for (const block of days) {
     if (!block.day || !block.comments) continue;
     for (const comment of Object.values(block.comments)) {
-      const event = events.find(e => e.id === comment?.eventId);
+      const event = comment?.eventId ? byId.get(comment.eventId) : undefined;
       if (!event || block.plannerUserId !== event.userId || ![event.creatorId, event.userId].includes(userId) || !eligible(event, block.day)) continue;
       if (comment.userId !== userId && !comment.viewedBy?.[userId]) unread.add(event.id + '_' + block.day);
     }

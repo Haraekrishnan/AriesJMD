@@ -70,10 +70,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <AppSidebar />
       <div className={`flex min-h-0 min-w-0 w-full flex-col md:pl-64 ${pathname === '/account' ? 'h-full' : 'h-screen'}`}>
         <Header />
-        <div className="p-2 border-b">
+        <div className="portal-broadcast p-2 border-b">
           <BroadcastFeed />
         </div>
-        <main className={`${pathname.startsWith('/ehs') ? '' : 'portal-content'} min-h-0 flex-1 overflow-y-auto overflow-x-hidden`}>
+        <main data-workspace={pathname.split('/')[1]} className={`${pathname.startsWith('/ehs') ? '' : 'portal-content'} min-h-0 flex-1 overflow-y-auto overflow-x-hidden`}>
           <div className="min-w-0">{children}</div>
         </main>
       </div>

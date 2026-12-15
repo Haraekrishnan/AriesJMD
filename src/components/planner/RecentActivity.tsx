@@ -13,7 +13,13 @@ import EventInstanceDialog from './EventInstanceDialog';
 import EditEventDialog from './EditEventDialog';
 import styles from './delegated-review.module.css';
 const labels: Record<ReviewState,string> = {'needs-update':'Needs update','awaiting-reply':'Awaiting assignee reply','new-reply':'New activity'};
-export default function RecentPlannerActivity() {
+import SupervisorTasks from './SupervisorTasks';
+export default function RecentPlannerActivity(){
+  const {user}=useAuth();
+  if(!user)return null;
+  return <><SupervisorTasks key={user.id} uid={user.id}/><OtherActivity key={'inbox-'+user.id}/></>;
+}
+function OtherActivity() {
   const { user, users } = useAuth();
   const { plannerEvents, dailyPlannerComments, getExpandedPlannerEvents, addPlannerEventComment } = usePlanner();
   const { toast } = useToast();
@@ -41,7 +47,7 @@ export default function RecentPlannerActivity() {
       for(const block of dailyPlannerComments) if(block.id===block.day+'_'+event.userId && Object.values(block.comments||{}).some(c=>c.eventId===event.id))add(event,block.day);
     }
     const today=format(new Date(),'yyyy-MM-dd');
-    return [...candidates.values()].map(({event,day})=>reviewItem(event,day,Object.values(dailyPlannerComments.find(c=>c.id===day+'_'+event.userId)?.comments||{}),user.id,day<today && day>=format(start,'yyyy-MM-dd'),dismissals[event.id+'_'+day],!!viewer?.dismissedPendingUpdates?.[event.id+'_'+day])).filter((r):r is ReviewItem=>!!r).sort((a,b)=>b.day.localeCompare(a.day));
+    return [...candidates.values()].map(({event,day})=>reviewItem(event,day,Object.values(dailyPlannerComments.find(c=>c.id===day+'_'+event.userId)?.comments||{}),user.id,day<today && day>=format(start,'yyyy-MM-dd'),dismissals[event.id+'_'+day],!!viewer?.dismissedPendingUpdates?.[event.id+'_'+day])).filter((r):r is ReviewItem=>!!r && (r.event.userId===user.id || r.event.instanceStatuses?.[r.day]==='Completed')).sort((a,b)=>b.day.localeCompare(a.day));
   },[user,plannerEvents,dailyPlannerComments,getExpandedPlannerEvents,viewer,JSON.stringify(dismissals)]);
   const person=(id:string)=>users.find(u=>u.id===id)?.name||'Former user';
   const counts=(state:ReviewState)=>cards.filter(c=>c.state===state).length;
@@ -73,13 +79,13 @@ export default function RecentPlannerActivity() {
   if(!user)return null;
   if(!cards.length)return dialogs;
   return <>
-    <section className={styles.review} aria-label="Delegated Event Review">
+    <section className={styles.review} aria-label="Incoming tasks & completion updates">
       <details className={styles.accordion}>
         <summary className={styles.accordionTrigger}>
           <span className={styles.compactHeading}>
             <span className={styles.reviewBell}><Bell size={22} aria-hidden="true"/></span>
             <span className={styles.headingCopy}>
-              <span className={styles.reviewTitleRow}><span>Delegated Event Review</span><span className={styles.reviewTotal}><strong>{cards.length}</strong><span>{cards.length === 1 ? 'notification' : 'notifications'} to review</span></span></span>
+              <span className={styles.reviewTitleRow}><span>Incoming tasks & completion updates</span><span className={styles.reviewTotal}><strong>{cards.length}</strong><span>{cards.length === 1 ? 'notification' : 'notifications'} to review</span></span></span>
               <small><span className={styles.expandHint}>Expand to review notifications</span><span className={styles.collapseHint}>Collapse notifications</span></small>
             </span>
           </span>

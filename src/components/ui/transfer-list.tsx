@@ -86,14 +86,14 @@ export function TransferList({
   );
 
   return (
-    <div className="grid grid-cols-[1fr,auto,1fr] gap-4 items-center">
+    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 items-center">
       <CustomList title={availableTitle} items={availableOptions} />
-      <div className="flex flex-col gap-2">
-        <Button size="icon" variant="outline" onClick={handleMoveSelected} disabled={checked.filter(c => availableOptions.some(o => o.value === c)).length === 0}>
-          <ArrowRight />
+      <div className="flex justify-center sm:flex-col gap-2">
+        <Button size="icon" variant="outline" aria-label="Move to selected" onClick={handleMoveSelected} disabled={checked.filter(c => availableOptions.some(o => o.value === c)).length === 0}>
+          <ArrowRight className="max-sm:rotate-90" />
         </Button>
-        <Button size="icon" variant="outline" onClick={handleMoveAvailable} disabled={checked.filter(c => selected.includes(c)).length === 0}>
-          <ArrowLeft />
+        <Button size="icon" variant="outline" aria-label="Return to available" onClick={handleMoveAvailable} disabled={checked.filter(c => selected.includes(c)).length === 0}>
+          <ArrowLeft className="max-sm:rotate-90" />
         </Button>
       </div>
       <CustomList title={selectedTitle} items={options.filter(o => selected.includes(o.value))} />

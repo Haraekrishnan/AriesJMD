@@ -55,7 +55,7 @@ body {
 
 .visible-scrollbar::-webkit-scrollbar-thumb {
   border-radius: 3px;
-  background-color: #CBD5 Slate-100;
+  background-color: #c3cfdf;
 }
 
 .visible-scrollbar::-webkit-scrollbar-track {

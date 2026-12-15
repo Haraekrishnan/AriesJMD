@@ -1,6 +1,8 @@
 
+import { checkStagingDatabase } from './staging-database';
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDatabase } from "firebase/database";
+import { getAuth } from "firebase/auth";
 import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
@@ -13,7 +15,14 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+checkStagingDatabase(firebaseConfig.projectId, firebaseConfig.databaseURL);
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+if (firebaseConfig.projectId === 'aries-jmd-staging-20261202' && app.options.projectId !== firebaseConfig.projectId) {
+  throw new Error('Unexpected Firebase app in staging.');
+}
+checkStagingDatabase(firebaseConfig.projectId, app.options.databaseURL);
 export const rtdb = getDatabase(app);
 export const storage = getStorage(app);
+
+export const auth = getAuth(app);

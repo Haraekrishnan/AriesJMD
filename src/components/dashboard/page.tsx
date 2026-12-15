@@ -251,7 +251,7 @@ export default function DashboardPage() {
           <div className={styles.actionBody}>
             <div className={styles.alerts}>
               {[
-                { title: 'Pending Signatures', value: actionCenterData?.pendingActions || 0, href: '/job-progress', icon: FileText, tone: 'rose' },
+                { title: 'Pending Tracker Actions', value: actionCenterData?.pendingActions || 0, href: '/job-progress', icon: FileText, tone: 'rose' },
                 { title: 'Unread Messages', value: actionCenterData?.unreadDirectives || 0, href: '/management-requests', icon: Mail, tone: 'blue' },
                 { title: 'Request Updates', value: actionCenterData?.requestUpdates || 0, href: '/my-requests', icon: RefreshCw, tone: 'purple' },
               ].map(({title,value,href,icon: Icon,tone}) => <Link key={title} href={href} className={cn(styles.alertTile, styles[tone])}><Icon aria-hidden="true" /><div><strong>{value}</strong><span>{title}</span></div></Link>)}

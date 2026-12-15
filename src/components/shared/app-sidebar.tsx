@@ -1,6 +1,6 @@
 'use client';
+import { PageFinder, area } from './page-finder';
 
-import { plannerNotificationTotal } from '@/components/planner/planner-notifications';
 import { myRequestLists } from '@/components/requests/request-summary';
 import { useEhs } from '@/contexts/ehs-provider';
 import { usePathname } from 'next/navigation';
@@ -43,26 +43,26 @@ import { useInwardOutward } from '@/contexts/inward-outward-provider';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Badge } from '../ui/badge';
+
 import { ScrollArea } from '../ui/scroll-area';
-import { isSameDay, parseISO } from 'date-fns';
+import { NavigationCount } from './navigation-count';
 
-
-export function AppSidebar() {
-  const { 
-    user, logout, appName, appLogo, can, unlockRequests,
+export function AppSidebar({onLinkClick}: {onLinkClick?: () => void} = {}) {
+  const [search, setSearch] = React.useState('');
+  const {
+    user, logout, appName, appLogo, can, unlockRequests, plannerNotificationCount,
   } = useAuth();
-  const { 
+  const {
     tasks, pendingTaskApprovalCount, myNewTaskCount
   } = useTask();
-  const { 
-    certificateRequests, internalRequests, ppeRequests, inventoryTransferRequests, damageReports 
+  const {
+    certificateRequests, internalRequests, ppeRequests, inventoryTransferRequests, damageReports
   } = useInventory();
-  const { 
+  const {
     managementRequests, incidentReports, feedback
   } = useGeneral();
-  const { 
-    plannerEvents, dailyPlannerComments, trackerNotificationCount, jobProgress
+  const {
+    trackerNotificationCount, jobProgress
   } = usePlanner();
   const { payments } = usePurchase();
   const { pendingFinalizationCount } = useInwardOutward();
@@ -78,8 +78,6 @@ export function AppSidebar() {
     const isStoreManager = user.canApproveTransfers || user.role === 'Admin' || can.approve_transfer_requests;
     const pendingStoreCertRequestCount = isStoreManager ? (certificateRequests || []).filter(r => r.status === 'Pending' && r.itemId).length : 0;
     const pendingEquipmentCertRequestCount = isStoreManager ? (certificateRequests || []).filter(r => r.status === 'Pending' && (r.utMachineId || r.dftMachineId)).length : 0;
-    
-    const plannerNotificationCount = plannerNotificationTotal(user.id, plannerEvents || [], dailyPlannerComments || []);
 
     const unreadDirectivesCount = (managementRequests || []).filter(d => {
         const isRecipient = d.toUserId === user.id || (d.ccUserIds || []).includes(user.id);
@@ -89,13 +87,13 @@ export function AppSidebar() {
     const incidentNotificationCount = (incidentReports || []).filter(i => {
       const isParticipant = i.reporterId === user.id || i.reportedToUserIds.includes(user.id);
       if (!isParticipant) return false;
-      
+
       const hasUnreadUpdate = !i.viewedBy?.[user.id];
       const hasUnreadComment = (i.comments ? Object.values(i.comments) : []).some(c => c.userId !== user.id && !c.viewedBy?.[user.id]);
 
       return hasUnreadUpdate || hasUnreadComment;
     }).length;
-    
+
     const canApprovePayments = user.role === 'Admin' || user.role === 'Manager';
     const pendingPaymentApprovalCount = canApprovePayments ? (payments || []).filter(p => p.status === 'Pending').length : 0;
     const pendingFeedbackCount = can.manage_feedback ? (feedback || []).filter(f => !f.viewedBy?.[user.id]).length : 0;
@@ -103,7 +101,7 @@ export function AppSidebar() {
 
     const canApproveTransfers = user.canApproveTransfers || user?.role === 'Admin' || user?.role === 'Assistant Store Incharge' || can.approve_transfer_requests;
     const pendingInventoryTransferRequestCount = canApproveTransfers ? (inventoryTransferRequests || []).filter(r => r.status === 'Pending' || r.status === 'Disputed').length : 0;
-    
+
     const pendingDamageReportCount = can.manage_inventory ? (damageReports || []).filter(r => r.status === 'Pending').length : 0;
 
     return {
@@ -123,14 +121,14 @@ export function AppSidebar() {
       purchases: 0, // Placeholder
     };
   }, [
-    user, can, tasks, certificateRequests, plannerEvents,
+    user, can, tasks, certificateRequests, plannerNotificationCount,
     internalRequests, managementRequests, incidentReports, damageReports,
     ppeRequests, payments, feedback, unlockRequests,
-    inventoryTransferRequests, dailyPlannerComments,
+    inventoryTransferRequests,
     myNewTaskCount, pendingTaskApprovalCount,
     trackerNotificationCount, pendingFinalizationCount,
   ]);
-  
+
   const navItems = useMemo(() => [
     { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', notificationCount: 0, show: true },
     { href: '/ehs', icon: ShieldAlert, label: 'EHS Portal', notificationCount: observationActionCount, show: can.access_ehs_portal },
@@ -155,9 +153,65 @@ export function AppSidebar() {
     { href: '/achievements', icon: Trophy, label: 'Achievements', notificationCount: 0, show: true },
     { href: '/account', icon: UserIcon, label: 'Account', notificationCount: notificationCounts.account || 0, show: true },
     { href: '/help', icon: HelpCircle, label: 'Help', notificationCount: 0, show: true },
-  ], [can, notificationCounts, observationActionCount]);
+  ], [can, notificationCounts, observationActionCount, jobProgress, user]);
+
+  const query = search.trim().toLowerCase();
+  const filtered = navItems.filter(item => item.show && (!query || (item.label + ' ' + area(item.href)).toLowerCase().includes(query)));
+  const navigation = <>
+      <ScrollArea className="min-h-0 flex-1 px-2">
+          {!filtered.length && <p role="status" className="p-4 text-sm text-slate-200">No matching pages</p>}
+          <ul className="space-y-1 p-2">
+            {filtered.map((item,index,visible) => (
+                <li key={item.href}>
+                  {(!index || area(visible[index-1].href)!==area(item.href)) && <div className="nav-section">{area(item.href)}</div>}
+                    <Button
+                    asChild
+                    variant={pathname.startsWith(item.href) ? 'secondary' : 'ghost'}
+                    className="portal-nav-link w-full justify-start"
+                    >
+                    <Link onClick={onLinkClick} aria-current={pathname.startsWith(item.href) ? 'page' : undefined} href={item.href === '/ehs' ? '/ehs?entry=notifications' : item.href === '/account' && notificationCounts.unlocks ? '/account#unlocks' : item.href} className="flex items-center justify-between w-full">
+                        <div className="flex items-center gap-3">
+                        <item.icon className="h-5 w-5" />
+                        <span>{item.label}</span>
+                        </div>
+                        {item.notificationCount > 0 && (
+                        <NavigationCount label={item.label} total={item.notificationCount} unlocks={notificationCounts.unlocks} />
+                        )}
+                    </Link>
+                    </Button>
+                </li>
+            ))}
+          </ul>
+      </ScrollArea>
+      <div className="p-4 mt-auto border-t">
+        <div className="flex items-center gap-3">
+          <Avatar>
+            <AvatarImage src={user?.avatar} alt={user?.name} data-ai-hint="user avatar" />
+            <AvatarFallback className="text-blue-900">{user?.name?.charAt(0)}</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 overflow-hidden">
+            <p className="text-sm font-semibold truncate">{user?.name}</p>
+            <p className="text-xs text-muted-foreground truncate">{user?.role}</p>
+          </div>
+          <Button variant="ghost" size="icon" onClick={() => {onLinkClick?.(); logout()}} title="Log Out">
+            <LogOut className="h-5 w-5" />
+          </Button>
+        </div>
+      </div>
+  </>;
+
+  if (onLinkClick) return (
+    <nav aria-label="Mobile navigation" className="flex min-h-0 flex-1 flex-col">
+      <input type="search" aria-label="Search pages" placeholder="Search pages" value={search}
+        onChange={event => setSearch(event.target.value)}
+        className="mx-3 mb-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-base text-white placeholder:text-slate-300 focus-visible:outline-sky-300" />
+      {navigation}
+    </nav>
+  );
 
   return (
+    <>
+    <PageFinder items={navItems.filter(i=>i.show).map(item=>({...item,href:item.href==='/ehs'?'/ehs?entry=notifications':item.href==='/account'&&notificationCounts.unlocks?'/account#unlocks':item.href}))}/>
     <aside className="portal-navigation hidden md:fixed md:flex flex-col h-full w-64 border-r bg-sidebar text-sidebar-foreground">
       <div className="flex items-center justify-between p-4 border-b">
         <Link href="/dashboard" className="flex items-center gap-3">
@@ -171,46 +225,7 @@ export function AppSidebar() {
             <h1 className="text-xl font-bold">{appName}</h1>
         </Link>
       </div>
-      <ScrollArea className="flex-1 px-2">
-          <ul className="space-y-1 p-2">
-            {navItems.map(item => (
-                item.show && (
-                <li key={item.href}>
-                    <Button
-                    asChild
-                    variant={pathname.startsWith(item.href) ? 'secondary' : 'ghost'}
-                    className="portal-nav-link w-full justify-start"
-                    >
-                    <Link aria-current={pathname.startsWith(item.href) ? 'page' : undefined} href={item.href === '/ehs' ? '/ehs?entry=notifications' : item.href === '/account' && notificationCounts.unlocks ? '/account#unlocks' : item.href} className="flex items-center justify-between w-full">
-                        <div className="flex items-center gap-3">
-                        <item.icon className="h-5 w-5" />
-                        <span>{item.label}</span>
-                        </div>
-                        {item.notificationCount > 0 && (
-                        <Badge variant="destructive" title={item.href === '/account' ? `${notificationCounts.unlocks || 0} account unlock requests; remaining notifications are feedback` : undefined} aria-label={`${item.notificationCount} pending actions in ${item.label}`} className="h-6 min-w-6 shrink-0 flex items-center justify-center px-1.5">{item.notificationCount}</Badge>
-                        )}
-                    </Link>
-                    </Button>
-                </li>
-                )
-            ))}
-          </ul>
-      </ScrollArea>
-      <div className="p-4 mt-auto border-t">
-        <div className="flex items-center gap-3">
-          <Avatar>
-            <AvatarImage src={user?.avatar} alt={user?.name} data-ai-hint="user avatar" />
-            <AvatarFallback>{user?.name?.charAt(0)}</AvatarFallback>
-          </Avatar>
-          <div className="flex-1 overflow-hidden">
-            <p className="text-sm font-semibold truncate">{user?.name}</p>
-            <p className="text-xs text-muted-foreground truncate">{user?.role}</p>
-          </div>
-          <Button variant="ghost" size="icon" onClick={logout} title="Log Out">
-            <LogOut className="h-5 w-5" />
-          </Button>
-        </div>
-      </div>
-    </aside>
+      {navigation}
+    </aside></>
   );
 }
