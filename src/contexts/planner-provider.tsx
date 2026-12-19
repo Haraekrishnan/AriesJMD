@@ -1,5 +1,6 @@
 
 'use client';
+import {visibleEvents,plannerVisibleUsers} from '@/components/planner/planner-visibility';
 import { expandEvents } from '@/components/planner/expand-events';
 import { prepareUsageSave } from '@/components/vehicle-usage-summary/safe-save';
 import { plannerDeletionUpdates } from '@/components/planner/planner-deletion';
@@ -42,7 +43,7 @@ type PlannerContextType = {
   documentMovements: DocumentMovement[];
   trackerNotificationCount: number;
   addPlannerEvent: (eventData: Omit<PlannerEvent, 'id'>) => Promise<{ emailWarning?: string }>;
-  updatePlannerEvent: (event: PlannerEvent) => void;
+  updatePlannerEvent: (event: PlannerEvent) => Promise<void>;
   deletePlannerEvent: (eventId: string, day: string) => Promise<void>;
   stopPlannerEventFromToday: (eventId: string, fromDay?: string) => Promise<void>;
   permanentlyDeletePlannerEvent: (eventId: string) => Promise<void>;
@@ -281,10 +282,15 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
         return {};
     }, [user, users, notificationSettings]);
 
-    const updatePlannerEvent = useCallback((event: PlannerEvent) => {
-        const { id, ...data } = event;
-        update(ref(rtdb, `plannerEvents/${id}`), data);
-    }, []);
+    const updatePlannerEvent = useCallback(async (event:PlannerEvent)=>{
+        const target=ref(rtdb,'plannerEvents/'+event.id);
+        const original=(await get(target)).val() as PlannerEvent|null;
+        if(!user||!original||!visibleEvents([original],user,users).length||
+            (original.creatorId!==user.id&&user.role!=='Admin'))throw Error('Task unavailable.');
+        if(event.userId!==original.userId&&!plannerVisibleUsers(user,users).some(u=>u.id===event.userId))throw Error('Assignee unavailable.');
+        const {title,description,time,category,equipmentRef,location,date,frequency,userId}=event;
+        await update(target,JSON.parse(JSON.stringify({title,description,time,category,equipmentRef,location,date,frequency,userId})));
+    },[user,users]);
     
     const deletePlannerEvent = useCallback(async (eventId: string, day: string) => {
         const event = plannerEvents.find(e => e.id === eventId);
@@ -312,11 +318,11 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
         if (!user) throw new Error('Please sign in.');
         const snapshot = await get(ref(rtdb, 'plannerEvents/'+eventId));
         const event = snapshot.val() as PlannerEvent | null;
-        if (!event) throw new Error('This task no longer exists.');
+        if (!event||!visibleEvents([event],user,users).length) throw new Error('Task unavailable.');
         if (event.creatorId !== user.id && user.role !== 'Admin') throw new Error('Only the creator or an admin can permanently delete this task.');
         const [days, people] = await Promise.all([get(ref(rtdb,'dailyPlannerComments')),get(ref(rtdb,'users'))]);
         await update(ref(rtdb),plannerDeletionUpdates(eventId,days.val()||{},people.val()||{}));
-    }, [user]);
+    }, [user,users]);
 
     const getExpandedPlannerEvents = useCallback((startDate: Date, endDate: Date, userId: string): { eventDate: Date, event: PlannerEvent }[] => {
         return expandEvents(plannerEvents,startDate,endDate,userId);

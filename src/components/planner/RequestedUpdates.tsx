@@ -9,6 +9,7 @@ import {usePlanner} from '@/contexts/planner-provider';
 import {useToast} from '@/hooks/use-toast';
 import {dayRows,dayChanges,statuses,type DayRow,type TaskStatus} from './daily-model';
 import {delegatedFollowUp} from './delegated-follow-up';
+import {taskLink} from './planner-visibility';
 import {openDelegation} from './supervisor-tasks';
 
 export default function RequestedUpdates({uid}:{uid:string}){
@@ -54,7 +55,7 @@ function Request({row,uid,name,saving,setPending}:{saving:boolean;setPending:(ro
    finally{setPending(null);setBusy(false)}
  }
  return <article className="mt-3 space-y-3 rounded-lg border p-3 text-sm [overflow-wrap:anywhere]">
- <div className="flex flex-wrap items-center gap-2"><strong>{row.event.title}</strong>
+ <div className="flex flex-wrap items-center gap-2"><strong>{row.event.title}</strong><code className="select-all">ID {row.event.id}</code>
  {row.day<format(new Date(),'yyyy-MM-dd')&&<span className="rounded bg-red-50 px-2 text-red-700">Overdue</span>}
  <span className="rounded bg-slate-100 px-2">{row.status}</span>
  <span>Task date {format(parseISO(row.day),'dd MMM yyyy')}</span>
@@ -65,6 +66,7 @@ function Request({row,uid,name,saving,setPending}:{saving:boolean;setPending:(ro
  <label>Status<select disabled={busy} className="block h-10 w-full rounded border px-2" value={next} onChange={e=>setStatus(e.target.value as TaskStatus)}>{statuses.map(s=><option key={s}>{s}</option>)}</select></label>
  <label className="min-w-0 flex-1">Update / Reply<textarea disabled={busy} className="block min-h-10 w-full rounded border p-2" rows={1} placeholder="Write an update…" maxLength={4000} value={text} onChange={e=>setText(e.target.value)}/></label>
  <button className="flex h-10 items-center justify-center gap-2 rounded bg-blue-600 px-4 text-white disabled:opacity-50" disabled={saving||busy||(!text.trim()&&next===row.status)} onClick={send}><Send size={16}/>Send update</button>
- <button className="h-10 rounded border px-4 text-blue-700" aria-expanded={show} onClick={()=>setShow(!show)}>{show?'Hide details':'View task'}</button>
+ <button className="h-10 rounded border px-4 text-blue-700" aria-expanded={show} onClick={()=>setShow(!show)}>{show?'Hide history':'History'}</button>
+ <a className="shrink-0 p-2 text-blue-700 underline" href={taskLink(row.event.id,row.day)}>View task</a>
  </div></article>
 }

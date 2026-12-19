@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { rtdb } from '@/lib/rtdb';
 import { ref, onValue, get, query, orderByChild, equalTo, update, push, set, remove } from 'firebase/database';
 import useLocalStorage from '@/hooks/use-local-storage';
+import { visibleEvents } from '@/components/planner/planner-visibility';
 import { plannerNotificationTotal } from '@/components/planner/planner-notifications';
 import { sendNotificationEmail } from '@/app/actions/sendNotificationEmail';
 import { useToast } from '@/hooks/use-toast';
@@ -119,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return canObject;
   }, [user, roles]);
 
-  const plannerNotificationCount = useMemo(() => user ? plannerNotificationTotal(user.id, plannerEvents, dailyPlannerComments) : 0, [user, plannerEvents, dailyPlannerComments]);
+  const plannerNotificationCount = useMemo(() => user ? plannerNotificationTotal(user.id, visibleEvents(plannerEvents,user,users), dailyPlannerComments) : 0, [user, users, plannerEvents, dailyPlannerComments]);
 
   const addActivityLog = useCallback((userId: string, action: string, details?: string) => {
     if (!userId) return;

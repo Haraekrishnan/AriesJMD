@@ -17,6 +17,7 @@ interface EventInstanceDialogProps {
   event: PlannerEvent;
   date: Date;
   plannerUserId: string;
+  onDelete?:()=>void;
   onEdit: (event: PlannerEvent) => void;
 }
 
@@ -26,7 +27,7 @@ export default function EventInstanceDialog({
   event,
   date,
   plannerUserId,
-  onEdit,
+  onDelete,onEdit,
 }: EventInstanceDialogProps) {
   const { user, users } = useAuth();
   const { dailyPlannerComments, addPlannerEventComment } = usePlanner();
@@ -86,7 +87,7 @@ export default function EventInstanceDialog({
       <header className={styles.header}><FileText size={25}/><DialogTitle className={styles.title}>Task history &amp; updates</DialogTitle><DialogDescription className="sr-only">Task details, dated remarks, read status and replies for {event.title}.</DialogDescription></header>
       <div className={styles.body}>
         <section className={styles.context} aria-label="Task details">
-          <h2>{event.title}</h2>
+          <h2>{event.title}</h2><p className="break-all text-xs">Task ID <code className="select-all">{event.id}</code></p>
           <dl className={styles.metadata}>
             <div><dt>Task date</dt><dd><CalendarDays size={18}/>{format(date,'dd MMM yyyy')}</dd></div>
             <div><dt>Repeat</dt><dd><Repeat2 size={18}/>{repeatLabel}</dd></div>
@@ -97,7 +98,7 @@ export default function EventInstanceDialog({
           <h3>Planning description</h3><p className={styles.description}>{event.description||'No description provided for this event.'}</p>
         </section>
         <section className={styles.register} aria-label="Update register">
-          <div className={styles.registerHeader}><h2>Update register <span>{comments.length} {comments.length===1?'entry':'entries'}</span></h2><div><span className={styles.unreadCount} data-unread={unreadCount>0}>{unreadCount>0?unreadCount+' unread update'+(unreadCount===1?'':'s'):'Conversation read'}</span><button className={styles.outline} disabled={!unreadCount||markingRead} onClick={markConversationRead}>{markingRead?'Marking…':'Mark as read'}</button></div></div>
+          <div className={styles.registerHeader}><h2>Update register <span>{comments.length} {comments.length===1?'entry':'entries'}</span></h2><div><span className={styles.unreadCount} data-unread={unreadCount>0}>{unreadCount>0?unreadCount+' unread update'+(unreadCount===1?'':'s'):'Conversation read'}</span><button className={styles.outline} disabled={(!unreadCount&&!(user&&event.userId===user.id&&event.creatorId!==user.id&&!event.viewedBy?.[user.id]&&dayStr===format(parseISO(event.date),'yyyy-MM-dd')))||markingRead} onClick={markConversationRead}>{markingRead?'Marking…':'Mark as read'}</button></div></div>
           <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Task update history"><table><thead><tr><th scope="col">#</th><th scope="col">Date &amp; time</th><th scope="col">Updated by</th><th scope="col">Role</th><th scope="col">Remark / Update</th><th scope="col">Read status</th></tr></thead><tbody>{comments.map((comment,index)=>{
             const author=users.find(u=>u.id===comment.userId);
             const isUnread=!!user&&comment.userId!==user.id&&!comment.viewedBy?.[user.id];
@@ -107,7 +108,7 @@ export default function EventInstanceDialog({
           <div className={styles.tableFooter}><span>Showing all {comments.length} updates · Oldest first</span><span>Read status is for your account</span></div>
         </section>
       </div>
-      <section className={styles.composer} aria-label="Add a task update"><div className={styles.composerTitle}><label htmlFor="task-history-reply">Add remark / update</label><span>Posting as {user?.name||'your account'}</span></div><textarea id="task-history-reply" placeholder="Write your remark, reply or progress update…" rows={3} value={newComment} disabled={sending} onChange={e=>setNewComment(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing){e.preventDefault();void handleSendComment();}}}/><footer className={styles.footer}><div>{isOwner&&<button className={styles.outline} onClick={()=>{onEdit(event);setIsOpen(false);}}><Edit size={17}/>Edit Master</button>}</div><div><button className={styles.secondary} onClick={()=>setIsOpen(false)}>Close</button><button className={styles.primary} disabled={!user||sending||!newComment.trim()} onClick={handleSendComment}><Send size={17}/>{sending?'Posting…':'Post update'}</button></div></footer></section>
+      <section className={styles.composer} aria-label="Add a task update"><div className={styles.composerTitle}><label htmlFor="task-history-reply">Add remark / update</label><span>Posting as {user?.name||'your account'}</span></div><textarea id="task-history-reply" placeholder="Write your remark, reply or progress update…" rows={3} value={newComment} disabled={sending} onChange={e=>setNewComment(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing){e.preventDefault();void handleSendComment();}}}/><footer className={styles.footer}><div>{isOwner&&onDelete&&<button className={styles.outline} onClick={()=>{setIsOpen(false);onDelete()}}>Delete task</button>}{isOwner&&<button className={styles.outline} onClick={()=>{onEdit(event);setIsOpen(false);}}><Edit size={17}/>Edit Master</button>}</div><div><button className={styles.secondary} onClick={()=>setIsOpen(false)}>Close</button><button className={styles.primary} disabled={!user||sending||!newComment.trim()} onClick={handleSendComment}><Send size={17}/>{sending?'Posting…':'Post update'}</button></div></footer></section>
     </DialogContent>
   </Dialog>;
 }

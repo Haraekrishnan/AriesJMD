@@ -38,7 +38,8 @@ for(const width of [1280,390]){
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  if(process.env.PREVIEW)await p.locator('#root').screenshot({path:process.env.PREVIEW+'/employee-'+width+'.png'});
 }
-await click('View task');
+assert.equal(await p.getByRole('link',{name:'View task'}).getAttribute('href'),'/planner?task=t0&date=2025-11-30');
+await click('History');
 await p.getByRole('textbox').fill('Checking records');
 await click('Send update');
 await p.waitForFunction(()=>window.saved);

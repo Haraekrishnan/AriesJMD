@@ -49,3 +49,18 @@ export function expandEvents(plannerEvents:PlannerEvent[], startDate:Date, endDa
         });
         return expanded;
 }
+
+/** Expand each visible series independently so unrelated tasks never enter an assignee's overdue list. */
+export function overdueInstances(events:PlannerEvent[],today:string){
+ const cutoff=startOfDay(parseISO(today));
+ cutoff.setDate(cutoff.getDate()-1);
+ return events.flatMap(event=>{
+   const start=startOfDay(parseISO(event.date));
+   if(!Number.isFinite(start.getTime())||start>cutoff)return [];
+   const end=event.frequency==='once'?start:cutoff;
+   return expandEvents([event],start,end,event.userId).filter(row=>{
+     const status=event.instanceStatuses?.[format(row.eventDate,'yyyy-MM-dd')];
+     return status!=='Completed'&&status!=='Not Applicable';
+   });
+ });
+}

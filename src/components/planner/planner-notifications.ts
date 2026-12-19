@@ -1,9 +1,18 @@
 import { format, parseISO } from 'date-fns';
 import type { PlannerEvent, DailyPlannerComment } from '@/lib/types';
 /** One badge per unread event occurrence, including later recurring dates. */
-export function plannerNotificationTotal(userId: string, events: PlannerEvent[], days: DailyPlannerComment[]): number {
-  const unread = new Set<string>();
-  const eligible = (e: PlannerEvent, day: string) => !e.removedOccurrences?.[day] && e.instanceStatuses?.[day] !== 'Not Applicable';
+export function plannerNotificationTotal(userId:string,events:PlannerEvent[],days:DailyPlannerComment[]){
+  return activeNotifications(userId,events,days).size;
+}
+export function activeNotifications(userId: string, events: PlannerEvent[], days: DailyPlannerComment[]) {
+  const unread = new Map<string,{event:PlannerEvent;eventDate:Date}>();
+  function add(event:PlannerEvent,day:string){
+    const key=event.id+'_'+day;
+    if(unread.has(key)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
+    const eventDate=new Date(day+'T00:00:00');
+    if(Number.isFinite(eventDate.getTime()))unread.set(key,{event,eventDate});
+  }
+  const eligible = (e: PlannerEvent, day: string) => !e.removedOccurrences?.[day] && (!e.stoppedFrom?.date||day<e.stoppedFrom.date) && !['Not Applicable','Completed'].includes(e.instanceStatuses?.[day]||'');
   const byId = new Map<string, PlannerEvent>();
   for (const event of events) if (!byId.has(event.id)) byId.set(event.id, event);
   // An absent thread counts as a new assignment. A fully read thread does not.
@@ -23,17 +32,17 @@ export function plannerNotificationTotal(userId: string, events: PlannerEvent[],
     const day = format(date, 'yyyy-MM-dd');
     const threadUnread = initialThreads.get(day)?.get(event.id);
     // Later replies also update legacy event flags; do not resurrect a read initial assignment.
-    if (eligible(event, day) && threadUnread !== false) unread.add(event.id + '_' + day);
+    if (eligible(event, day) && threadUnread !== false) add(event,day);
   }
   for (const block of days) {
     if (!block.day || !block.comments) continue;
     for (const comment of Object.values(block.comments)) {
       const event = comment?.eventId ? byId.get(comment.eventId) : undefined;
       if (!event || block.plannerUserId !== event.userId || ![event.creatorId, event.userId].includes(userId) || !eligible(event, block.day)) continue;
-      if (comment.userId !== userId && !comment.viewedBy?.[userId]) unread.add(event.id + '_' + block.day);
+      if (comment.userId !== userId && !comment.viewedBy?.[userId]) add(event,block.day);
     }
   }
-  return unread.size;
+  return unread;
 }
 export function plannerDelegationEmail(event: Omit<PlannerEvent, 'id'>, creatorName: string, appUrl: string) {
   const escape = (value: string) => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));

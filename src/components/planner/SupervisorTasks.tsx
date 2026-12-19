@@ -10,7 +10,7 @@ import {usePlanner} from '@/contexts/planner-provider';
 import {useToast} from '@/hooks/use-toast';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {filters,supervisorRows,followUpUpdates,type TaskRow} from './supervisor-tasks';
-import {plannerVisibleUsers} from './planner-visibility';
+import {taskLink,plannerVisibleUsers} from './planner-visibility';
 import css from './supervisor.module.css';
 
 const staging=process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID==='aries-jmd-staging-20261202';
@@ -68,7 +68,7 @@ export default function SupervisorTasks({uid}:{uid:string}) {
     const allowed=new Set(plannerVisibleUsers(user,users).map(u=>u.id));
     allowed.add(uid);
     const events=plannerEvents.filter(e=>e.creatorId!==e.userId && (others?
-      e.creatorId!==uid && (user?.role==='Admin'||allowed.has(e.userId)):e.creatorId===uid));
+      e.creatorId!==uid && (user?.role==='Admin'||allowed.has(e.userId)):e.creatorId===uid&&(user?.role==='Admin'||allowed.has(e.userId)||!users.some(u=>u.id===e.userId))));
     const owners=new Set(events.filter(e=>e.frequency!=='once').map(e=>e.userId));
     const expanded=Array.from(owners).flatMap(id=>getExpandedPlannerEvents(subDays(date,30),date,id));
     return supervisorRows(uid,events,dailyPlannerComments,expanded,today,others);
@@ -90,7 +90,7 @@ export default function SupervisorTasks({uid}:{uid:string}) {
   const people=Array.from(new Set(tasks.map(t=>t.event.userId))).sort((a,b)=>name(a).localeCompare(name(b)));
   const count=(i:number,id='')=>tasks.filter(t=>(!id||t.event.userId===id)&&t.matches[i]).length;
   const rows=tasks.filter(t=>t.matches[view]&&(!owner||owner===t.event.userId)&&
-    (t.event.title+' '+name(t.event.userId)+' '+name(t.event.creatorId)).toLowerCase().includes(query.trim().toLowerCase()))
+    (t.event.id+' '+t.event.title+' '+name(t.event.userId)+' '+name(t.event.creatorId)).toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a,b)=>(sort==='priority'?a.priority-b.priority:sort==='person'?name(a.event.userId).localeCompare(name(b.event.userId)):0)||a.day.localeCompare(b.day));
   const eligible=rows.filter(t=>!readOnly&&!t.waiting);
   const selected=eligible.filter(t=>checked.includes(t.key));
@@ -145,7 +145,7 @@ export default function SupervisorTasks({uid}:{uid:string}) {
           </button>)}</div>
           <div className={css.list}>
             <div className={css.tools}>{staging&&<button onClick={()=>setReload(v=>v+1)}>{failed?'Refresh failed · Retry':'Refresh'}</button>}<b>{owner?name(owner):filters[view]} ({rows.length})</b>
-              <input type="search" aria-label="Search task or person" placeholder="Search task or person" value={query} onChange={e=>{setQuery(e.target.value);setChecked([])}}/>
+              <input type="search" aria-label="Search ID, task or person" placeholder="Search task or person" value={query} onChange={e=>{setQuery(e.target.value);setChecked([])}}/>
               <select className={css.mobile} aria-label="Assignee" value={owner} onChange={e=>filter(view,e.target.value)}><option value="">Everyone</option>{people.map(id=><option key={id} value={id}>{name(id)}</option>)}</select>
               <select aria-label="Sort tasks" value={sort} onChange={e=>setSort(e.target.value)}><option value="priority">Priority first</option><option value="date">Oldest due first</option><option value="person">Assignee</option></select>
               {selected.length?<><button onClick={()=>setChecked([])}>Clear</button><button className={css.primary} onClick={()=>compose(selected)}>Follow up ({selected.length})</button></>:!readOnly&&<button disabled={!eligible.length} onClick={()=>setChecked(eligible.map(t=>t.key))}>Select all eligible</button>}
@@ -155,11 +155,11 @@ export default function SupervisorTasks({uid}:{uid:string}) {
               {rows.map(t=>{
                 const last=t.comments.at(-1), tick=selected.includes(t);
                 return <div key={t.key} className={css.row} data-picked={tick} onClick={()=>setDetail(t.key)}>
-                  <input type="checkbox" aria-label={'Select '+t.event.title+' '+t.day} disabled={readOnly||t.waiting} checked={tick} onClick={e=>e.stopPropagation()} onChange={()=>setChecked(prev=>tick?prev.filter(k=>k!==t.key):[...prev,t.key])}/>
-                  <div><b>{t.event.title}</b>{others&&<small>By {name(t.event.creatorId)}</small>}<small><span data-tone={t.status==='Pending'?'amber':t.status==='In Progress'?'blue':'gray'}>{t.status}</span></small></div>
-                  <span>{name(t.event.userId)}</span><div>{date(t)}</div>
+                  <input   type="checkbox" aria-label={'Select '+t.event.title+' '+t.day} disabled={readOnly||t.waiting} checked={tick} onClick={e=>e.stopPropagation()} onChange={()=>setChecked(prev=>tick?prev.filter(k=>k!==t.key):[...prev,t.key])}/>
+                  <div><b>{t.event.title}</b><small className="break-all">ID <code className="select-all">{t.event.id}</code></small>{others&&<small>By {name(t.event.creatorId)}</small>}<small><span data-tone={t.status==='Pending'?'amber':t.status==='In Progress'?'blue':'gray'}>{t.status}</span></small></div>
+                  <span>{name(t.event.userId)}<small><a className="text-blue-700 underline" href={taskLink(t.event.id,t.day)} onClick={e=>e.stopPropagation()}>View task</a></small></span><div>{date(t)}</div>
                   <div><span className={css.excerpt}>{last?.text||'No update yet'}</span>{last&&<small>{!readOnly&&t.unread.length?'● New reply · ':t.waiting?'Awaiting reply · ':''}{new Date(last.date).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small>}</div>
-                  <button onClick={e=>{e.stopPropagation();setDetail(t.key)}}>{readOnly?'View task':t.unread.length?'Review reply':t.waiting?'View request':'Follow up'}</button>
+                  <button onClick={e=>{e.stopPropagation();setDetail(t.key)}}>{readOnly?'View details':t.unread.length?'Review reply':t.waiting?'View request':'Follow up'}</button>
                 </div>
               })}
               {!rows.length&&<p className={css.heading}>No matching open tasks. <button onClick={()=>filter(0)}>Show all</button></p>}
@@ -178,7 +178,9 @@ export default function SupervisorTasks({uid}:{uid:string}) {
           {changed&&<p role="alert">The selection changed. Close and review your tasks again.</p>}
           <button className={css.primary} disabled={busy||changed||!text.trim()} onClick={()=>save()}><Send/> Send follow-up ({batch.length})</button>
         </>:item?<><DialogTitle>{item.event.title}</DialogTitle>
-          <DialogDescription>{name(item.event.userId)} · {item.status} · {item.day}</DialogDescription>
+          <DialogDescription> {name(item.event.userId)} · {item.status} · {item.day}</DialogDescription>
+          <p className="break-all">Task ID <code className="select-all">{item.event.id}</code></p>
+          <a className="text-blue-700 underline" href={taskLink(item.event.id,item.day)}>View task in Planner</a>
           {item.event.description&&<p>{item.event.description}</p>}
           <h3>Activity & replies</h3>
           {item.comments.map(c=><div key={c.id}><b>{name(c.userId)}</b><small>{new Date(c.date).toLocaleString('en-IN')}</small><p>{c.text}</p></div>)}

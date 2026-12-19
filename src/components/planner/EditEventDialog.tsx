@@ -18,6 +18,7 @@ import { format, startOfDay } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
 import type { PlannerEvent } from '@/lib/types';
 import { Label } from '../ui/label';
+import {plannerVisibleUsers} from './planner-visibility';
 import { PLANNER_CATEGORIES } from './planner-categories';
 
 const eventSchema = z.object({
@@ -41,15 +42,12 @@ interface EditEventDialogProps {
 }
 
 export default function EditEventDialog({ isOpen, setIsOpen, event }: EditEventDialogProps) {
-  const { getVisibleUsers } = useAuth();
+  const { user,users } = useAuth();
   const { updatePlannerEvent } = usePlanner();
   const { toast } = useToast();
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   
-  const assignableUsers = useMemo(() => {
-    // Exclude Managers and Locked users from the assignable list
-    return getVisibleUsers().filter(u => u.role !== 'Manager' && u.status !== 'locked');
-  }, [getVisibleUsers]);
+  const assignableUsers = useMemo(()=>plannerVisibleUsers(user,users),[user,users]);
 
   const form = useForm<EventFormValues>({
     resolver: zodResolver(eventSchema),
@@ -66,9 +64,10 @@ export default function EditEventDialog({ isOpen, setIsOpen, event }: EditEventD
     }
   }, [event, form]);
 
-  const onSubmit = (data: EventFormValues) => {
+  const onSubmit = async (data: EventFormValues) => {
+    try {
     const { instanceStatuses, removedOccurrences, ...editableEvent } = event;
-    updatePlannerEvent({
+    await updatePlannerEvent({
       ...editableEvent,
       ...data,
       date: data.date.toISOString(),
@@ -78,6 +77,7 @@ export default function EditEventDialog({ isOpen, setIsOpen, event }: EditEventD
       description: `"${data.title}" has been updated.`,
     });
     setIsOpen(false);
+    } catch {toast({variant:'destructive',title:'Task could not be updated. Check access and retry.'});}
   };
 
   return (
