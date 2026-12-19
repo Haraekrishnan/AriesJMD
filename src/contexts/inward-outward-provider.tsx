@@ -5,7 +5,7 @@ import { inwardRecordItemIds } from '@/components/inventory/inward-record-items'
 
 import React, { createContext, useContext, ReactNode, useState, useEffect, useCallback, useMemo } from 'react';
 import { rtdb } from '@/lib/rtdb';
-import { ref, onValue, set, push, remove, update } from 'firebase/database';
+import { get, ref, onValue, set, push, remove, update } from 'firebase/database';
 import { useAuth } from './auth-provider';
 import { useGeneral } from './general-provider';
 import { useToast } from '@/hooks/use-toast';
@@ -38,7 +38,7 @@ type InwardOutwardContextType = {
   inwardOutwardRecords: InwardOutwardRecord[];
   pendingFinalizationCount: number;
   batchCreateAndLogItems: (items: BatchItem[], source: string, projectId: string, additionalRemarks?: string) => Promise<number>;
-  finalizeInwardPurchase: (recordId: string, itemsData: Omit<InventoryItem, 'id' | 'lastUpdated' | 'status' | 'isArchived'>[], additionalRemarks?: string) => Promise<void>;
+  finalizeInwardPurchase: (recordId: string, itemsData: Omit<InventoryItem, 'id' | 'lastUpdated' | 'status' | 'isArchived'>[], additionalRemarks?: string) => Promise<boolean>;
   updateInwardOutwardRecord: (record: InwardOutwardRecord, itemsData: (Partial<InventoryItem> & { destination?: InwardDestination })[], projectId: string) => Promise<void>;
   deleteInwardOutwardRecord: (recordId: string) => Promise<void>;
   lockInwardOutwardRecord: (recordId: string) => Promise<void>;
@@ -127,13 +127,13 @@ export function InwardOutwardProvider({ children }: { children: ReactNode }) {
   }, [user, addActivityLog, projects, toast]);
   
   const finalizeInwardPurchase = useCallback(async (recordId: string, itemsData: Omit<InventoryItem, 'id' | 'lastUpdated' | 'status' | 'isArchived'>[], additionalRemarks?: string) => {
-    if (!user) return;
+    if (!user) return false;
     const updates: { [key: string]: any } = {};
     const now = new Date().toISOString();
     const existingRecord = inwardOutwardRecordsById[recordId];
-    if (!existingRecord || existingRecord.isLocked || inwardRecordItemIds(existingRecord, inventoryItems).length) {
+    if (!existingRecord || existingRecord.status!=='Pending Details' || existingRecord.isLocked || inwardRecordItemIds(existingRecord, inventoryItems).length) {
       toast({ title: 'Cannot finalize', description: 'This record is locked or already has inventory items. Use Edit for existing items.', variant: 'destructive' });
-      return;
+      return false;
     }
     const storeProject = projects.find(p => p.name === 'Store');
     const newFinalizedItemIds: string[] = [];
@@ -142,7 +142,7 @@ export function InwardOutwardProvider({ children }: { children: ReactNode }) {
         const newRef = push(ref(rtdb, 'inventoryItems'));
         const newId = newRef.key!;
         updates[`/inventoryItems/${newId}`] = {
-            ...itemData,
+            ...Object.fromEntries(Object.entries(itemData).filter(([,v])=>v!==undefined)),
             isArchived: false,
             lastUpdated: now,
             status: 'In Store',
@@ -157,12 +157,28 @@ export function InwardOutwardProvider({ children }: { children: ReactNode }) {
     updates[`inwardOutwardRecords/${recordId}/quantity`] = itemsData.length;
 
     try {
+        const live=(await get(ref(rtdb,'inwardOutwardRecords/'+recordId))).val();
+        if(!live||live.status!=='Pending Details'||live.isLocked||live.finalizedItemIds?.length||live.itemId||live.quantity!==existingRecord.quantity){
+          toast({title:'Record changed. Refresh the register before continuing.',variant:'destructive'});
+          return false;
+        }
+        const serials=new Set(inventoryItems.map(x=>x.serialNumber?.trim().toUpperCase()).filter(Boolean));
+        for(const item of itemsData){
+          const serial=item.serialNumber?.trim().toUpperCase();
+          if(!serial||serials.has(serial)){
+            toast({title:'Check serial numbers',description:'A serial number is blank, repeated or already in inventory. No items were created.',variant:'destructive'});
+            return false;
+          }
+          serials.add(serial);
+        }
         await update(ref(rtdb), updates);
         addActivityLog(user.id, 'Finalized Inward Purchase', `Record ID: ${recordId}`);
         toast({ title: 'Inward Record Finalized', description: `${itemsData.length} items have been created.` });
+        return true;
     } catch(error) {
         console.error(error);
         toast({ title: 'Error', description: 'Failed to finalize inward record.', variant: 'destructive' });
+        return false;
     }
   }, [user, addActivityLog, projects, toast, inwardOutwardRecordsById, inventoryItems]);
   

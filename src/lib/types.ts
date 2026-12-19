@@ -19,6 +19,7 @@ export type User = {
   signatureBase64?: string;
   viewedBy?: { [key: string]: boolean };
   delegatedReviewDismissals?: Record<string, string>;
+  hiddenPlanningTasks?: Record<string,boolean>;
   dismissedPendingUpdates?: { [key: string]: boolean };
   viewedFeatures?: { [key: string]: boolean };
   canApproveTransfers?: boolean;

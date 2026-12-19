@@ -11,12 +11,12 @@ export function openDelegation(event: PlannerEvent, day: string, uid: string) {
 }
 
 export function supervisorRows(uid: string, events: PlannerEvent[], blocks: DailyPlannerComment[],
-  expanded: {event:PlannerEvent; eventDate:Date}[], today: string) {
-  const owned = new Map(events.filter(e=>e.creatorId===uid && e.userId!==uid).map(e=>[e.id,e]));
+  expanded: {event:PlannerEvent; eventDate:Date}[], today: string, others=false) {
+  const owned = new Map(events.filter(e=>e.creatorId!==e.userId && (others?e.creatorId!==uid:e.creatorId===uid)).map(e=>[e.id,e]));
   const rows = new Map<string,{key:string;event:PlannerEvent;day:string;comments:Comment[]}>();
   function add(id:string,day:string) {
     const event=owned.get(id);
-    if (!event || !openDelegation(event,day,uid) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !isValid(parseISO(day))) return;
+    if (!event || !openDelegation(event,day,event.creatorId) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !isValid(parseISO(day))) return;
     const key=id+'_'+day;
     if (!rows.has(key)) rows.set(key,{key,event,day,comments:[]});
     return rows.get(key);

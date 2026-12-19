@@ -94,7 +94,7 @@ export default function FinalizeInwardDialog({ isOpen, setIsOpen, record }: Fina
     }
   }, [record, isOpen, replace]);
 
-  const onSubmit = (data: FormValues) => {
+  const onSubmit = async (data: FormValues) => {
     const itemsToCreate = data.items.map(item => ({
         name: item.name,
         serialNumber: item.serialNumber,
@@ -111,8 +111,7 @@ export default function FinalizeInwardDialog({ isOpen, setIsOpen, record }: Fina
         certificateUrl: item.certificateUrl || null,
         inspectionCertificateUrl: item.inspectionCertificateUrl || null,
     }));
-    finalizeInwardPurchase(record.id, itemsToCreate, data.additionalRemarks);
-    setIsOpen(false);
+    if(await finalizeInwardPurchase(record.id, itemsToCreate, data.additionalRemarks)) setIsOpen(false);
   };
   
   const handleOpenChange = (open: boolean) => {
@@ -214,7 +213,7 @@ export default function FinalizeInwardDialog({ isOpen, setIsOpen, record }: Fina
           </div>
           <DialogFooter className="pt-4 mt-auto border-t px-6 pb-6 shrink-0">
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button>
-            <Button type="submit">Finalize & Create Items</Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting?"Saving…":"Finalize & Create Items"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
