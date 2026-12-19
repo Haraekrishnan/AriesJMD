@@ -10,7 +10,7 @@ export default function CapaKpiCards({ observations, onFilterByStatus, onFilterB
     { label: 'Total cases', value: observations.length, icon: FileText, detail: 'All observations', tone: 'bg-blue-50 text-blue-600', action: () => onFilterByStatus('all') },
     { label: 'High risk', value: observations.filter(o => ['High', 'Critical'].includes(o.severity)).length, icon: ShieldAlert, detail: 'High & critical severity', tone: 'bg-rose-50 text-rose-600', action: () => onFilterByRisk('high-priority') },
     { label: 'In progress', value: observations.filter(o => ['Open', 'In Progress'].includes(o.status)).length, icon: Zap, detail: 'Open & in progress', tone: 'bg-blue-50 text-blue-600', action: () => onFilterByStatus('active') },
-    { label: 'Closed', value: observations.filter(o => o.status === 'Closed').length, icon: CheckCircle2, detail: 'Completed cases', tone: 'bg-emerald-50 text-emerald-600', action: () => onFilterByStatus('Closed') },
+    { label: 'Closed', value: observations.filter(o => o.status === 'Closed' && !o.irrelevant).length, icon: CheckCircle2, detail: 'Completed cases', tone: 'bg-emerald-50 text-emerald-600', action: () => onFilterByStatus('Closed') },
     { label: 'Overdue', value: observations.filter(o => isObservationOverdue(o)).length, icon: AlertTriangle, detail: 'Past the target date', tone: 'bg-rose-50 text-rose-600', action: () => onFilterByStatus('Overdue') },
   ];
   return <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 xl:gap-4">

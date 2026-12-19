@@ -23,10 +23,12 @@ export function filterObservations(observations: EhsObservation[], filters: Obse
     if (tab === 'mine' && !needsAction(o, userId)) return false;
     if (tab === 'review' && (!needsAction(o, userId) || workflowStatus(o) !== 'Awaiting review')) return false;
     if (tab === 'rework' && (!needsAction(o, userId) || workflowStatus(o) !== 'Rework required')) return false;
-    if (tab === 'closed' && o.status !== 'Closed') return false;
+    if (tab === 'closed' && (o.status !== 'Closed'||o.irrelevant)) return false;
+    if (tab === 'irrelevant' && !o.irrelevant) return false;
+    if (tab === 'drafts' && (!userId||o.status==='Closed'||o.stages?.[o.currentStage]?.assigneeId!==userId||!o.stages[o.currentStage].drafts?.[userId])) return false;
     const statusMatches = filters.status === 'all' || filters.status === workflowStatus(o) || (filters.status === 'Returned' && workflowStatus(o) === 'Rework required') ||
       (filters.status === 'active' ? ['Open', 'In Progress'].includes(o.status) :
-       filters.status === 'Overdue' ? isObservationOverdue(o, now) : o.status === filters.status);
+       filters.status === 'Overdue' ? isObservationOverdue(o, now) : o.status === filters.status && !o.irrelevant);
     const riskMatches = filters.risk === 'all' ||
       (filters.risk === 'high-priority' ? ['High', 'Critical'].includes(o.severity) : o.severity === filters.risk);
     return (!query || `${o.id} CAPA-${o.id.slice(-6)} ${observationText(o.description)} ${o.location || ''}`.toLowerCase().includes(query)) &&
@@ -42,7 +44,7 @@ export function observationCsv(rows: EhsObservation[], projectName: (id: string)
     if (/^[\s]*[=+@-]/.test(text)) text = `'${text}`;
     return `"${text.replace(/"/g, '""')}"`;
   };
-  return [['Case ID', 'Observation', 'Category', 'Risk', 'Status', 'Site', 'Created', 'Target date', 'Current stage', 'Workflow status', 'Currently assigned to', 'Reported / created by'],
-    ...rows.map(o => [`CAPA-${o.id.slice(-6).toUpperCase()}`, observationText(o.description), o.category, o.severity, o.status, projectName(o.projectId), o.createdAt, o.targetDate || '', o.currentStage, workflowStatus(o), userName(responsibleUserId(o) || ''), userName(o.reporterId)])
+  return [['Case ID', 'Observation', 'Category', 'Risk', 'Status', 'Site', 'Created', 'Target date', 'Current stage', 'Workflow status', 'Currently assigned to', 'Reported / created by','Closure remark'],
+    ...rows.map(o => [`CAPA-${o.id.slice(-6).toUpperCase()}`, observationText(o.description), o.category, o.severity, o.irrelevant?'Closed/Irrelevant':o.status, projectName(o.projectId), o.createdAt, o.targetDate || '', o.currentStage, workflowStatus(o), userName(responsibleUserId(o) || ''), userName(o.reporterId),o.irrelevant?.reason||''])
   ].map(row => row.map(cell).join(',')).join('\r\n');
 }

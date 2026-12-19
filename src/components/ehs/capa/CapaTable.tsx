@@ -147,6 +147,7 @@ export default function CapaTable({ observations, selectedId, onSelect, onOpenCo
             <TableBody>
                 {observations.map((obs) => {
                     const stage = obs.stages?.[obs.currentStage];
+                    const draft=user&&stage?.assigneeId===user.id?stage?.drafts?.[user.id]:undefined;
                     const state = workflowStatus(obs);
                     const owner = users.find(u => u.id === responsibleUserId(obs));
                     const reporter = users.find(u => u.id === obs.reporterId);
@@ -206,7 +207,7 @@ export default function CapaTable({ observations, selectedId, onSelect, onOpenCo
                             </TableCell>
 
                             <TableCell className="min-w-[190px] max-w-[240px] text-sm align-top py-4">
-                              <p className="text-xs text-slate-500">Currently assigned to</p><p className="break-words font-medium">{owner?.name || (obs.status === 'Closed' ? 'Completed' : 'Not assigned')}</p>
+                              <p className="text-xs text-slate-500">Currently assigned to</p><p className="break-words font-medium">{owner?.name || (obs.irrelevant?'Closed/Irrelevant':obs.status === 'Closed' ? 'Completed' : 'Not assigned')}</p>
                               <p className="mt-2 text-xs text-slate-500">Reported / created by</p><p className="break-words">{reporter?.name || 'Unknown'}</p>
                               {stage?.status === 'In Progress' && <p className="mt-2 text-xs text-slate-500">Stage owner: {users.find(u=>u.id===stage.assigneeId)?.name || 'Not assigned'}</p>}
                             </TableCell>
@@ -227,7 +228,7 @@ export default function CapaTable({ observations, selectedId, onSelect, onOpenCo
                                 <Badge className={cn("whitespace-nowrap text-xs font-semibold px-2 py-1 rounded-md border", state === 'Rework required' ? 'bg-rose-50 text-rose-700 border-rose-200' : state === 'Awaiting review' ? 'bg-amber-50 text-amber-800 border-amber-200' : statusStyles[obs.status])}>
                                     {state}
                                 </Badge>
-                                <p className="mt-1 text-xs text-slate-500">{obs.currentStage}</p>
+                                <p className="mt-1 text-xs text-slate-500">{obs.currentStage}</p>{draft && obs.status!=='Closed' && <span className='text-xs font-semibold text-blue-700'>Resume draft · {new Date(draft.savedAt).toLocaleString()}</span>}
                                 {needsAction(obs, user?.id) && <p className="mt-1 text-xs font-semibold text-blue-700">Your action required</p>}
                                 {state === 'Rework required' && <p className="mt-2 max-w-[200px] whitespace-normal break-words text-left text-xs text-rose-700">{reworkNote(stage) || 'Open case for rework details.'}</p>}
                             </TableCell>

@@ -312,6 +312,7 @@ export function EhsProvider({ children }: { children: ReactNode }) {
     const eventId = push(ref(rtdb, 'ehs/observations/'+observationId+'/activities')).key!;
     const result = await runTransaction(ref(rtdb, 'ehs/observations/'+observationId), current => current ? sanitizeData(transitionCase(current, stage, user, users, isSubmit ? 'submit' : 'draft', handoff, data, '', now, eventId)) : current, {applyLocally:false});
     if (!result.committed || !result.snapshot.exists()) throw new Error('Case unavailable. Refresh and try again.');
+    if (!isSubmit && result.snapshot.val()?.stages?.[stage]?.drafts?.[user.id]?.savedAt !== now.toISOString()) throw new Error('Draft save could not be confirmed. Please retry.');
     toast({title:isSubmit ? (stage === 'Closure' ? 'Case closed' : 'Sent for review') : 'Draft saved'});
     if (isSubmit) await notifyCapa({ ...result.snapshot.val(), id: observationId }, stage === 'Closure' ? 'approved' : 'submitted', stage);
   }, [user, users, toast, notifyCapa]);

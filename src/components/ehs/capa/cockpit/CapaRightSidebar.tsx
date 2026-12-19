@@ -45,7 +45,7 @@ export default function CapaRightSidebar({
   const overdue = isObservationOverdue(observation);
   const status =
     observation.status === 'Closed'
-      ? 'Case closed'
+      ? (observation.irrelevant?'Closed/Irrelevant':'Case closed')
       : overdue
         ? 'Target date overdue'
         : current?.status === 'Returned'

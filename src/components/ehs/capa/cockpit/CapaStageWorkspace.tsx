@@ -105,9 +105,9 @@ export default function CapaStageWorkspace({ observation, stage }: CapaStageWork
     const isCompleted = sData?.status === 'Completed';
     const isSubmitted = sData?.status === 'In Progress';
     const isReturned = sData?.status === 'Returned';
-    const isLocked = isCompleted || isSubmitted || !isCurrentStage || user?.id !== sData?.assigneeId;
+    const isLocked = observation.status==='Closed' || isCompleted || isSubmitted || !isCurrentStage || user?.id !== sData?.assigneeId;
 
-    const isAuthorizedToReassign = user && ['Admin', 'Project Coordinator', 'Senior Safety Supervisor'].includes(user.role);
+    const isAuthorizedToReassign = observation.status!=='Closed' && user && ['Admin', 'Project Coordinator', 'Senior Safety Supervisor'].includes(user.role);
 
     const onDocumentLoadSuccess = ({ numPages }: { numPages: number }) => setNumPages(numPages);
 

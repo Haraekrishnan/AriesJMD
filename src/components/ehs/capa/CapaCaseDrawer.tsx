@@ -74,7 +74,7 @@ export default function CapaCaseDrawer({ observation, onClose, onOpenCockpit }: 
                             {observation.severity}
                         </Badge>
                         <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-100 text-[9px] font-black uppercase px-2.5 h-6">
-                            {observation.status}
+                            {observation.irrelevant?'Closed/Irrelevant':observation.status}
                         </Badge>
                     </div>
                 </div>

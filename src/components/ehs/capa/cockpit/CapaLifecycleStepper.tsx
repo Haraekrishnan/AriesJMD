@@ -11,7 +11,7 @@ export default function CapaLifecycleStepper({observation, viewingStage, onStage
    const selected=stage===viewingStage;
    return <button key={stage} disabled={disabled} aria-current={selected?'step':undefined} onClick={()=>onStageSelect(stage)} className={cn('flex flex-1 items-center gap-2 border-b-2 px-3 py-4 text-left transition-colors',selected?'border-blue-600 bg-blue-50/50':'border-transparent hover:bg-slate-50',disabled && 'cursor-not-allowed text-slate-400')}>
     <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold',complete?'border-emerald-500 bg-emerald-500 text-white':current?'border-blue-600 bg-blue-600 text-white':'border-slate-200 bg-white text-slate-400')}>{complete?<Check className="h-4 w-4" />:i+1}</span>
-    <span><span className={cn('block text-xs font-semibold leading-5',selected?'text-blue-600':'')}>{stage}</span><span className={cn('block text-[11px] leading-5',complete?'text-emerald-600':'text-slate-500')}>{complete?'Verified':record?.status==='Returned'?'Rework required':record?.status==='In Progress'?'Awaiting review':current?'In progress':'Pending'}</span></span>
+    <span><span className={cn('block text-xs font-semibold leading-5',selected?'text-blue-600':'')}>{stage}</span><span className={cn('block text-[11px] leading-5',complete?'text-emerald-600':'text-slate-500')}>{current&&observation.irrelevant?'Closed/Irrelevant':complete?'Verified':record?.status==='Returned'?'Rework required':record?.status==='In Progress'?'Awaiting review':current?'In progress':'Pending'}</span></span>
    </button>;
   })}
  </nav>;

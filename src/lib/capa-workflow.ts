@@ -78,7 +78,7 @@ export function validateStageData(stage: CapaStage, data: unknown) {
     );
 }
 export function workflowStatus(obs: EhsObservation) {
-  if (obs.status === 'Closed') return 'Closed';
+  if (obs.status === 'Closed') return obs.irrelevant?'Closed/Irrelevant':'Closed';
   const status = obs.stages?.[obs.currentStage]?.status;
   return status === 'Returned'
     ? 'Rework required'

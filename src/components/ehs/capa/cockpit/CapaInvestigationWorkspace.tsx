@@ -24,7 +24,7 @@ export default function CapaInvestigationWorkspace({ observation }: { observatio
     const { user } = useAuth();
 
     const stageStatus = observation.stages?.Investigation?.status || 'Pending';
-    const isLocked = stageStatus === 'Completed' || stageStatus === 'In Progress' || observation.currentStage !== 'Investigation' || user?.id !== observation.stages.Investigation?.assigneeId;
+    const isLocked = observation.status==='Closed' || stageStatus === 'Completed' || stageStatus === 'In Progress' || observation.currentStage !== 'Investigation' || user?.id !== observation.stages.Investigation?.assigneeId;
 
     const inputWell = "h-11 rounded-lg border border-slate-200 bg-slate-50 font-bold text-sm px-6 focus-visible:bg-white focus-visible:ring-blue-100 transition-all shadow-inner placeholder:text-slate-300";
     const areaWell = "min-h-[100px] rounded-lg border border-slate-200 bg-slate-50 font-bold text-sm p-4 focus-visible:bg-white focus-visible:ring-blue-100 transition-all shadow-inner resize-none leading-relaxed";

@@ -42,7 +42,9 @@ export default function SafetyObservationsPage() {
     { id: 'mine', label: 'Assigned to me', count: attention.count },
     { id: 'review', label: 'My reviews', count: attention.review },
     { id: 'rework', label: 'My rework', count: attention.rework },
-    { id: 'closed', label: 'Closed', count: masterObservations.filter(o => o.status === 'Closed').length },
+    { id: 'drafts', label: 'My drafts', count: masterObservations.filter(o => !!user && o.status!=='Closed' && o.stages?.[o.currentStage]?.assigneeId===user.id && o.stages[o.currentStage].drafts?.[user.id]).length },
+    { id: 'closed', label: 'Closed', count: masterObservations.filter(o => o.status === 'Closed'&&!o.irrelevant).length },
+    { id: 'irrelevant', label: 'Closed/Irrelevant', count: masterObservations.filter(o => !!o.irrelevant).length },
   ];
   const activity = useMemo(() => filtered.flatMap(o => Object.values(o.activities || {}).map(a => ({...a, observationId:o.id}))).sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()), [filtered]);
   const exportRegistry = () => {

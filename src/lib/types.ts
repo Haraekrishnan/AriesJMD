@@ -86,6 +86,7 @@ export type PlannerEvent = {
   category?: string;
   equipmentRef?: string;
   location?: string;
+  completionDates?: Record<string,string>;
   instanceStatuses?: Record<string, 'Not Started' | 'In Progress' | 'Pending' | 'Completed' | 'Not Applicable'>;
   removedOccurrences?: Record<string, { removedBy: string; removedAt: string }>;
   stoppedFrom?: { date: string; stoppedBy: string; stoppedAt: string };
@@ -1200,6 +1201,7 @@ export type CapaAttachment = {
 };
 
 export type CapaStageRecord = {
+  drafts?: Record<string,{ savedAt:string; values?:any }>;
   reworkReason?: string;
   reviewAssigneeId?: string;
   reviewTargetDate?: string;
@@ -1234,6 +1236,7 @@ export type EhsRevision = {
 };
 
 export type EhsObservation = {
+  irrelevant?: {reason:string;by:string;at:string};
   id: string;
   reporterId: string;
   projectId: string;

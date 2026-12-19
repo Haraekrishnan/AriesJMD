@@ -69,10 +69,11 @@ export function transitionCase(
   const current = next.stages[stage];
   let message = '';
   if (action === 'draft') {
-    current.data = data;
+    current.drafts = {...current.drafts,[actor.id]:{savedAt:iso,values:data}};
     return next;
   }
   if (action === 'submit') {
+    delete current.drafts;
     current.data = data;
     current.actionedById = actor.id;
     current.actionedAt = iso;

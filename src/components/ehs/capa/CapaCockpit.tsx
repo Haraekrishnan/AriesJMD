@@ -3,6 +3,7 @@ import CapaStatusBanner from './cockpit/CapaStatusBanner';
 import { validateStageData, workflowStatus } from '@/lib/capa-workflow';
 import CapaHandoffFields from './CapaHandoffFields';
 import { validateHandoff, type CapaHandoff } from '@/lib/capa-handoff';
+import CaseDecision from './CaseDecision';
 import React, { useState, useEffect } from 'react';
 import {
   ChevronLeft,
@@ -77,14 +78,15 @@ export default function CapaCockpit({
     user?.role === 'Admin' ||
     user?.role === 'Senior Safety Supervisor' ||
     user?.role === 'Project Coordinator';
-  const canReview =
+  const canReview = observation.status!=='Closed' &&
     observation.currentStage === viewingStage &&
     sData?.status === 'In Progress' &&
     isSupervisor;
-  const methods = useForm({ defaultValues: sData?.data || {} });
-  useEffect(() => {
-    methods.reset(sData?.data || {});
-  }, [viewingStage, sData, methods]);
+  const draft = user && sData?.assigneeId===user.id && observation.status!=='Closed' ? sData.drafts?.[user.id] : undefined;
+  const values = draft ? draft.values||{} : sData?.data||{};
+  const methods = useForm({defaultValues:values});
+  const revision=JSON.stringify([observation.id,viewingStage,user?.id,sData?.status,sData?.assigneeId,observation.status]);
+  useEffect(()=>{ methods.reset(values); },[revision,methods]);
   const completed = CAPA_STAGES.filter(
     (s) => observation.stages[s]?.status === 'Completed',
   ).length;
@@ -188,7 +190,9 @@ export default function CapaCockpit({
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <main className="flex min-w-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-              <CapaStatusBanner observation={observation} stage={viewingStage} canReview={canReview} onReview={beginReview} />
+              <CaseDecision key={observation.id+viewingStage+observation.status} obs={observation} stage={viewingStage} onResume={setViewingStage}/>
+              {draft&&<p className="mb-3 rounded border bg-blue-50 p-3 text-sm text-blue-900">Your saved draft · {new Date(draft.savedAt).toLocaleString()} · Continue editing and submit when ready.</p>}
+              {!observation.irrelevant&&<CapaStatusBanner observation={observation} stage={viewingStage} canReview={canReview} onReview={beginReview} />}
               <CapaStageWorkspace
                 key={viewingStage}
                 observation={observation}
@@ -197,7 +201,7 @@ export default function CapaCockpit({
             </div>
             <footer className="shrink-0 border-t bg-white px-4 py-4 md:px-6">
               {canReview && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-3"><p className="text-sm font-semibold">Review decision required</p><div className="flex flex-wrap gap-2"><Button variant="outline" className="border-rose-300 text-rose-700" onClick={()=>beginReview('Returned')}>Request rework</Button><Button className="bg-emerald-700 text-white" onClick={()=>beginReview('Completed')}>Verify & approve stage</Button></div></div>}
-              <CapaActionFooter
+              {!observation.irrelevant&&<CapaActionFooter
                 observation={observation}
                 stage={viewingStage}
                 onNext={
@@ -208,7 +212,7 @@ export default function CapaCockpit({
                     ? () => changeStage(nextStage)
                     : undefined
                 }
-              />
+              />}
             </footer>
           </main>
           <aside className="hidden w-[330px] shrink-0 overflow-y-auto pb-6 pr-6 pt-6 xl:block">

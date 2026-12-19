@@ -43,6 +43,7 @@ export default function CapaActionFooter({
   const canAct =
     !!user?.id &&
     user.id === record?.assigneeId &&
+    ['Pending','Returned'].includes(record.status) &&
     !complete &&
     !submitted &&
     stage === observation.currentStage &&
@@ -64,7 +65,7 @@ export default function CapaActionFooter({
       const target =
         submit && !closing ? validateHandoff(handoff, users, true) : undefined;
       setSaving(true);
-      await actionStage(observation.id, stage, getValues(), submit, target);
+      await actionStage(observation.id, stage, structuredClone(getValues()), submit, target);
       setOpen(false);
     } catch (err) {
       setError(
@@ -112,7 +113,7 @@ export default function CapaActionFooter({
                 onClick={() => save(false)}
               >
                 <Save className="h-4 w-4" />
-                Save draft
+                {saving?'Saving…':'Save draft'}
               </Button>
               <Button
                 disabled={saving}
