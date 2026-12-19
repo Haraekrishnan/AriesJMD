@@ -1,4 +1,5 @@
 'use client';
+import {supervisorChoices} from '@/lib/account-supervisors';
 import styles from './account.module.css';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
@@ -47,17 +48,7 @@ export default function EditEmployeeDialog({ isOpen, setIsOpen, user: userToEdit
     resolver: zodResolver(employeeSchema),
   });
 
-  const possibleSupervisors = useMemo(() => {
-    return users.filter(u => 
-      u.id !== userToEdit.id && (
-        u.role === 'Admin' || 
-        u.role === 'Project Coordinator' || 
-        u.role === 'Supervisor' || 
-        u.role === 'Senior Safety Supervisor' ||
-        u.role === 'Store in Charge'
-      )
-    );
-  }, [users, userToEdit]);
+  const possibleSupervisors = useMemo(()=>supervisorChoices(users,userToEdit.id),[users,userToEdit.id]);
 
   useEffect(() => {
     if (userToEdit && isOpen) {
@@ -163,7 +154,7 @@ export default function EditEmployeeDialog({ isOpen, setIsOpen, user: userToEdit
                           <SelectItem value="none">No Supervisor</SelectItem>
                           {possibleSupervisors.map(s => (
                             <SelectItem key={s.id} value={s.id} disabled={s.status === 'locked'}>
-                                {s.name} {s.status === 'locked' && <span className="text-muted-foreground">(Locked)</span>}
+                                {s.name} · {s.role} {s.status === 'locked' && <span className="text-muted-foreground">(Locked)</span>}
                             </SelectItem>
                           ))}
                       </SelectContent>

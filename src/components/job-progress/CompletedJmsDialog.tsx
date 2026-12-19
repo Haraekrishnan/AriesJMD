@@ -33,7 +33,7 @@ export default function CompletedJmsDialog({ isOpen, setIsOpen, onViewJob }: Com
   const baseCompletedJms = useMemo(() => {
     if (!user) return [];
     
-    const isPrivileged = ['Admin', 'Project Coordinator', 'Document Controller'].includes(user.role);
+    const isPrivileged = ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller'].includes(user.role);
 
     return jobProgress.filter(job => {
         // Must be completed

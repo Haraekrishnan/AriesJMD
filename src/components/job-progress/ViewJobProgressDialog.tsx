@@ -402,7 +402,7 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
 
     const canEditJob = useMemo(() => {
       if (!user || !job) return false;
-      const canEditRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller', 'Supervisor', 'Senior Safety Supervisor'];
+      const canEditRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller', 'Supervisor', 'Senior Safety Supervisor'];
       return (canEditRoles.includes(user.role) || user.id === job.creatorId);
     }, [user, job]);
     
@@ -413,7 +413,7 @@ export default function ViewJobProgressDialog({ isOpen, setIsOpen, job: initialJ
 
     const canReopenJob = useMemo(() => {
         if (!user || !job) return false;
-        const canReopenRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller'];
+        const canReopenRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller'];
         return (canReopenRoles.includes(user.role) || user.id === job.creatorId) && job.status === 'Completed';
     }, [user, job]);
     

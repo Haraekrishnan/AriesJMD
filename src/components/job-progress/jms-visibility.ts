@@ -9,6 +9,6 @@ export function canSeeJms(job: Pick<JobProgress, 'creatorId' | 'projectId' | 'st
   // Authorship survives project transfers, permission changes and stage reassignment.
   if (isJmsCreator(job, user)) return true;
   if (!hasTrackerPermission) return false;
-  if (['Admin', 'Project Coordinator', 'Document Controller'].includes(user.role)) return true;
+  if (['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller'].includes(user.role)) return true;
   return (job.steps || []).some(step => step.assigneeId === user.id) || !!user.projectIds?.includes(job.projectId);
 }

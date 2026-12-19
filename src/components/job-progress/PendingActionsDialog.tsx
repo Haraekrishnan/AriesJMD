@@ -1,4 +1,5 @@
 'use client';
+import {canReceiveOffice} from '@/lib/office-receipt';
 import { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/auth-provider';
 import { usePlanner } from '@/contexts/planner-provider';
@@ -28,7 +29,7 @@ export default function PendingActionsDialog({ isOpen, setIsOpen, onViewJob, onV
   
   const canAcknowledgeOffice = useMemo(() => {
     if (!user) return false;
-    return ['Admin', 'Document Controller', 'Project Coordinator'].includes(user.role);
+    return canReceiveOffice(user);
   }, [user]);
 
   const pendingJms = useMemo(() => {

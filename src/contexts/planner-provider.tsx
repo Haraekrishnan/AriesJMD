@@ -1,5 +1,6 @@
 
 'use client';
+import {canReceiveOffice,officeReceipt} from '@/lib/office-receipt';
 import {visibleEvents,plannerVisibleUsers} from '@/components/planner/planner-visibility';
 import { expandEvents } from '@/components/planner/expand-events';
 import { prepareUsageSave } from '@/components/vehicle-usage-summary/safe-save';
@@ -80,7 +81,7 @@ type PlannerContextType = {
   addTimesheet: (data: Omit<Timesheet, 'id' | 'submitterId' | 'submissionDate' | 'status'>) => void;
   updateTimesheet: (timesheet: Timesheet) => void;
   addTimesheetComment: (timesheetId: string, text: string) => void;
-  updateTimesheetStatus: (timesheetId: string, status: TimesheetStatus, comment?: string) => void;
+  updateTimesheetStatus: (timesheetId: string, status: TimesheetStatus, comment?: string) => Promise<boolean>;
   deleteTimesheet: (timesheetId: string) => void;
   addDocumentMovement: (data: { title: string; assigneeId: string; comment?: string }) => void;
   acknowledgeDocumentMovement: (movementId: string, comment?: string) => void;
@@ -142,7 +143,7 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
       if (!user) return 0;
       let count = 0;
 
-      const canAcknowledgeOffice = ['Admin', 'Document Controller', 'Project Coordinator'].includes(user.role);
+      const canAcknowledgeOffice = canReceiveOffice(user);
       timesheets.forEach(ts => {
           if ((ts.status === 'Pending' && ts.submittedToId === user.id) || 
               (ts.status === 'Sent To Office' && canAcknowledgeOffice) ||
@@ -536,7 +537,7 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
         const job = jobProgressById[jobId];
         if (!job) return;
     
-        const canEditRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller', 'Supervisor', 'Senior Safety Supervisor'];
+        const canEditRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller', 'Supervisor', 'Senior Safety Supervisor'];
         const canEdit = canEditRoles.includes(user.role) || user.id === job.creatorId;
         if (!canEdit) {
           toast({ title: 'Not authorized to edit this job.', variant: 'destructive' });
@@ -742,7 +743,7 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
 
         const currentStep = job.steps[stepIndex];
 
-        const canReassignRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller'];
+        const canReassignRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller'];
         if (!canReassignJms(user, can.manage_job_progress)) {
             toast({ title: 'Permission Denied', description: 'Unauthorized for reassignment.', variant: 'destructive' });
             return false;
@@ -912,7 +913,7 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
         const job = jobProgressById[jobId];
         if (!job) return;
     
-        const canReopenRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller'];
+        const canReopenRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller'];
         const canReopen = canReopenRoles.includes(user.role) || user.id === job.creatorId;
     
         if (!canReopen) {
@@ -1050,8 +1051,19 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
         update(ref(rtdb, `timesheets/${timesheetId}`), { lastUpdated: new Date().toISOString() });
     }, [user]);
 
-    const updateTimesheetStatus = useCallback((timesheetId: string, status: TimesheetStatus, comment?: string) => {
-        if (!user) return;
+    const updateTimesheetStatus = useCallback(async (timesheetId: string, status: TimesheetStatus, comment?: string) => {
+        if (!user) return false;
+        if(status==='Office Acknowledged'){
+          const path=ref(rtdb,'timesheets/'+timesheetId);
+          const key=push(path).key!;
+          const at=new Date().toISOString();
+          try{
+            const result=await runTransaction(path,current=>officeReceipt(current,user,timesheetId,key,at),{applyLocally:false});
+            if(result.committed)return true;
+            toast({variant:'destructive',title:'This timesheet is no longer awaiting your office acknowledgement.'});
+          }catch{toast({variant:'destructive',title:'Receipt could not be saved. Please retry.'})}
+          return false;
+        }
         const updates: { [key: string]: any } = { status, lastUpdated: new Date().toISOString() };
         const now = new Date().toISOString();
 
@@ -1061,9 +1073,6 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
         } else if (status === 'Sent To Office') {
             updates.sentToOfficeById = user.id;
             updates.sentToOfficeDate = now;
-        } else if (status === 'Office Acknowledged') {
-            updates.officeAcknowledgedById = user.id;
-            updates.officeAcknowledgedDate = now;
         } else if (status === 'Rejected') {
             updates.rejectedById = user.id;
             updates.rejectedDate = now;
@@ -1076,7 +1085,8 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
             const commentText = status === 'Rejected' ? `Timesheet Rejected. Reason: ${comment}` : comment;
             addTimesheetComment(timesheetId, commentText);
         }
-    }, [user, addTimesheetComment, timesheetsById]);
+        return true;
+    }, [user, addTimesheetComment, timesheetsById, toast]);
 
     const deleteTimesheet = useCallback((timesheetId: string) => {
         remove(ref(rtdb, `timesheets/${timesheetId}`));

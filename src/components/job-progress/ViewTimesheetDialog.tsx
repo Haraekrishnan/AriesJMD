@@ -1,4 +1,5 @@
 'use client';
+import {canReceiveOffice} from '@/lib/office-receipt';
 import { useMemo, useState, useEffect } from 'react';
 import {
   Accordion,
@@ -113,6 +114,7 @@ export default function ViewTimesheetDialog({
   const { projects } = useGeneral();
   const { updateTimesheetStatus, deleteTimesheet, addTimesheetComment } = usePlanner();
   const { toast } = useToast();
+  const [receiving,setReceiving]=useState(false);
   const [rejectionInfo, setRejectionInfo] = useState<{
     action: 'Reject' | 'Reopen';
   } | null>(null);
@@ -122,9 +124,7 @@ export default function ViewTimesheetDialog({
 
   const canAcknowledgeOffice = useMemo(() => {
     if (!user) return false;
-    return ['Admin', 'Document Controller', 'Project Coordinator'].includes(
-      user.role
-    );
+    return canReceiveOffice(user);
   }, [user]);
 
   const commentsArray = Array.isArray(timesheet.comments)
@@ -321,13 +321,12 @@ export default function ViewTimesheetDialog({
             <div className="flex flex-col items-center gap-2">
               <Button
                 size="sm"
-                onClick={() => {
-                  updateTimesheetStatus(
-                    timesheet.id,
-                    'Office Acknowledged',
-                    'Acknowledged by office.'
-                  );
-                  setIsOpen(false);
+                disabled={receiving}
+                onClick={async () => {
+                  setReceiving(true);
+                  try {
+                    if(await updateTimesheetStatus(timesheet.id,'Office Acknowledged'))setIsOpen(false);
+                  } finally { setReceiving(false); }
                 }}
               >
                 Acknowledge Receipt

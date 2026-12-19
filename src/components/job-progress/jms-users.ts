@@ -7,5 +7,5 @@ export function jmsAssignees(users: readonly User[]): User[] {
  return users.filter(isJmsAssignee).sort((a,b) => a.name.localeCompare(b.name));
 }
 export function canReassignJms(user: User | null | undefined, canManage = false): boolean {
- return !!user && user.status !== 'locked' && user.status !== 'deactivated' && (canManage || ['Admin','Project Coordinator','Document Controller'].includes(user.role));
+ return !!user && user.status !== 'locked' && user.status !== 'deactivated' && (canManage || ['Admin','Project Coordinator','Document Controller', 'Assistant Document Controller'].includes(user.role));
 }

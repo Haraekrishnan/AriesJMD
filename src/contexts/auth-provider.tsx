@@ -352,7 +352,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const newRef = push(ref(rtdb, 'users'));
     set(newRef, {
       ...userData,
-      supervisorId: userData.supervisorId || null,
+      supervisorId: userData.supervisorId === 'none' ? null : userData.supervisorId || null,
       avatar: `https://i.pravatar.cc/150?u=${newRef.key}`,
       status: 'active',
       planningScore: 0,

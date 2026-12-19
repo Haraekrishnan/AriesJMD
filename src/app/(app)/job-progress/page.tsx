@@ -85,7 +85,7 @@ export default function JobProgressPage() {
 
   const longPendingJobs = useMemo(() => {
     if (!user) return [];
-    const allowedRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller'];
+    const allowedRoles: Role[] = ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller'];
     if (!allowedRoles.includes(user.role)) return [];
     
     return jobProgress.filter(job => {
@@ -102,7 +102,7 @@ export default function JobProgressPage() {
 
   const completedJobs = useMemo(() => {
     if (!user) return [];
-    const isPrivileged = ['Admin', 'Project Coordinator', 'Document Controller'].includes(user.role);
+    const isPrivileged = ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller'].includes(user.role);
     return jobProgress.filter(job => {
       if (job.status !== 'Completed') return false;
       if (job.notedById) return false;
@@ -199,7 +199,7 @@ export default function JobProgressPage() {
 
   const filteredTimesheets = useMemo(() => {
     let visibleTs = timesheets.filter(ts => {
-      const canViewAll = user?.role === 'Admin' || user?.role === 'Project Coordinator' || user?.role === 'Document Controller';
+      const canViewAll = user?.role === 'Admin' || user?.role === 'Project Coordinator' || user?.role === 'Document Controller' || user?.role === 'Assistant Document Controller';
       if (canViewAll) return true;
       if (ts.submitterId === user?.id || ts.submittedToId === user?.id) return true;
       if (!user?.projectIds) return false;
@@ -322,7 +322,7 @@ export default function JobProgressPage() {
                                         </Badge>
                                     )}
                                 </Button>}
-                                {user && ['Admin', 'Project Coordinator', 'Document Controller'].includes(user.role) && (
+                                {user && ['Admin', 'Project Coordinator', 'Document Controller', 'Assistant Document Controller'].includes(user.role) && (
                                     <Button variant="outline" size="sm" onClick={() => setIsLongPendingDialogOpen(true)} className="h-8 px-2">
                                         <Clock className="sm:mr-1.5 h-3.5 w-3.5" />
                                         <span className="hidden sm:inline">Long Pending</span>
