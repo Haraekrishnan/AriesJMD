@@ -17,7 +17,7 @@ type TaskContextType = {
   pendingTaskApprovalCount: number;
   myPendingTaskRequestCount: number;
   createTask: (taskData: Omit<Task, 'id' | 'creatorId' | 'status' | 'comments' | 'approvalState' | 'createdAt'>) => void;
-  updateTask: (task: Task) => void;
+  updateTask: (task: TaskEdit) => Promise<void>;
   deleteTask: (taskId: string) => void;
   archiveTask: (taskId: string) => void;
   unarchiveTask: (taskId: string) => void;
@@ -170,10 +170,10 @@ export function TaskProvider({ children }: { children: ReactNode }) {
 
     }, [user, addActivityLog, users, notificationSettings]);
 
-    const updateTask = useCallback((task: Task) => {
+    const updateTask = useCallback((task: TaskEdit) => {
         const { id, ...data } = task;
         const updateData = { ...data, lastUpdated: new Date().toISOString() };
-        update(ref(rtdb, `tasks/${id}`), updateData);
+        return update(ref(rtdb, `tasks/${id}`), updateData);
     }, []);
 
     const deleteTask = useCallback((taskId: string) => {
@@ -449,3 +449,4 @@ export const useTask = (): TaskContextType => {
   }
   return context;
 };
+type TaskEdit = Pick<Task, "id"> & Partial<Pick<Task, "title" | "description" | "priority" | "link" | "dueDate">>;

@@ -84,13 +84,11 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
   
   const isCompleted = taskToDisplay.status === 'Done' || taskToDisplay.status === 'Completed';
 
-  const canEditMetadata = isAdmin || isCreator;
-
-  const opened = React.useRef<string | null>(null);
-  useEffect(() => {
-    if (!isOpen) opened.current = null;
-    if (taskToDisplay && isOpen && opened.current !== taskToDisplay.id) {
-      opened.current = taskToDisplay.id;
+  const canEditMetadata = !!user && (isAdmin || isCreator);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = canEditMetadata && isOpen && editingId === taskToDisplay.id;
+  const beginEdit = () => {
+    if (!canEditMetadata) return;
       form.reset({
         title: (taskToDisplay.title || ''),
         description: (taskToDisplay.description || ''),
@@ -99,6 +97,15 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
         priority: taskToDisplay.priority || 'Medium',
         link: taskToDisplay.link || '',
       });
+    setEditingId(taskToDisplay.id);
+  };
+
+  const opened = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!isOpen) { opened.current = null; setEditingId(null); }
+    if (taskToDisplay && isOpen && opened.current !== taskToDisplay.id) {
+      opened.current = taskToDisplay.id;
+      setEditingId(null);
       setNewComment('');
       setIsOverrideMode(false);
       markTaskAsViewed(taskToDisplay.id);
@@ -152,12 +159,22 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
     setIsOpen(false);
   };
 
-  const onSubmit = (data: TaskFormValues) => {
-    if (!canEditMetadata) return;
-    const changes = Object.fromEntries(Object.keys(form.formState.dirtyFields).map(key=>[key,data[key as keyof TaskFormValues]]));
-    updateTask({ ...taskToDisplay, ...changes, dueDate: form.formState.dirtyFields.dueDate ? data.dueDate.toISOString() : taskToDisplay.dueDate });
-    form.reset(data);
-    toast({ title: 'Task Updated' });
+  const onSubmit = async (data: TaskFormValues) => {
+    if (!editing) return;
+    const { title, description, priority, link, dueDate } = data;
+    const changes = { title, description, priority, link: link || '', dueDate: dueDate.toISOString() };
+    const patch = Object.fromEntries(Object.entries(changes).filter(([key]) =>
+      form.getFieldState(key as keyof TaskFormValues).isDirty
+    ));
+    try {
+      if (Object.keys(patch).length) {
+        await updateTask({ id: taskToDisplay.id, ...patch });
+        toast({ title: 'Task updated' });
+      }
+      setEditingId(null);
+    } catch {
+      toast({variant:'destructive', title:'Could not save changes. Please try again.'});
+    }
   };
 
   const handleDeleteTask = () => {
@@ -232,18 +249,18 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                         <form id="task-metadata" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                             <div className="space-y-1.5">
                                 <Label className="text-sm font-semibold text-slate-700">Task title</Label>
-                                <Input aria-label="Task title" disabled={!canEditMetadata} {...form.register("title")} />
+                                {editing ? <Input aria-label="Task title" disabled={!canEditMetadata} {...form.register("title")} /> : <p className="break-words text-sm font-medium">{taskToDisplay.title}</p>}
                             </div>
 
                             <div className="space-y-1.5">
                                 <Label className="text-sm font-semibold text-slate-700">Description</Label>
-                                <Textarea aria-label="Description" rows={3} disabled={!canEditMetadata} {...form.register("description")} />
+                                {editing ? <Textarea aria-label="Description" rows={3} disabled={!canEditMetadata} {...form.register("description")} /> : <p className="whitespace-pre-wrap break-words text-sm text-slate-700">{taskToDisplay.description || "—"}</p>}
                             </div>
 
                             <div className="space-y-1.5">
                                 <Label className="text-sm font-semibold text-slate-700">Resource link</Label>
                                 <div className="flex items-center gap-2">
-                                    <Input {...form.register('link')} disabled={!canEditMetadata} placeholder="Add external link..." className="h-10 bg-slate-50 border-slate-200 text-xs italic" />
+                                    {editing ? <Input {...form.register('link')} disabled={!canEditMetadata} placeholder="Add external link..." className="h-10 bg-slate-50 border-slate-200 text-xs italic" /> : <span className="min-w-0 break-all text-sm">{taskToDisplay.link || "No link attached"}</span>}
                                     {taskToDisplay.link && /^https?:\/\//i.test(taskToDisplay.link) && (
                                         <Button asChild size="icon" variant="outline" className="shrink-0 h-10 w-10 border-2">
                                             <a aria-label="Open resource link" href={taskToDisplay.link} target="_blank" rel="noopener noreferrer"><Paperclip className="h-4 w-4"/></a>
@@ -285,18 +302,16 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1.5">
                                     <Label className="text-sm font-semibold text-slate-700">Due date</Label>
-                                    <Controller
-                                        name="dueDate"
+                                    {editing ? <Controller name="dueDate"
                                         control={form.control}
                                         render={({ field }) => (
                                             <DatePickerInput value={field.value} onChange={field.onChange} disabled={!canEditMetadata} />
                                         )}
-                                    />
+                                    /> : <p className="text-sm">{taskDate(taskToDisplay.dueDate)}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label className="text-sm font-semibold text-slate-700">Priority</Label>
-                                    <Controller
-                                        name="priority"
+                                    {editing ? <Controller name="priority"
                                         control={form.control}
                                         render={({ field }) => (
                                             <Select onValueChange={field.onChange} value={field.value} disabled={!canEditMetadata}>
@@ -308,11 +323,11 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                                                 </SelectContent>
                                             </Select>
                                         )}
-                                    />
+                                    /> : <p className="text-sm">{taskToDisplay.priority}</p>}
                                 </div>
                             </div>
 
-                            {Object.values(form.formState.errors).map((error,i)=><p key={i} role="alert" className="text-sm text-rose-700">{error?.message}</p>)}
+                            {editing && Object.values(form.formState.errors).map((error,i)=><p key={i} role="alert" className="text-sm text-rose-700">{error?.message}</p>)}
                         </form>
                     </div>
 
@@ -378,7 +393,7 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
         </div>
 
         <DialogFooter className="border-t p-3 sm:px-6 flex-row flex-wrap items-center gap-2 shrink-0">
-            {(isAdmin || isCreator) ? (
+            {editing && isAdmin ? (
                 <AlertDialog>
                     <AlertDialogTrigger asChild>
                         <Button variant="ghost" className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-black uppercase tracking-widest text-[10px] h-10">
@@ -400,8 +415,16 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                 <div />
             )}
             
-          <Button variant="outline" className="ml-auto" onClick={() => setIsOpen(false)}>Close</Button>
-          {canEditMetadata&&<Button type="submit" form="task-metadata">Save changes</Button>}
+          {editing ? <>
+            <Button type="button" variant="outline" className="ml-auto" disabled={form.formState.isSubmitting}
+              onClick={()=>{form.reset();setEditingId(null);}}>Cancel</Button>
+            <Button type="submit" form="task-metadata" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? 'Saving…' : 'Save changes'}
+            </Button>
+          </> : <>
+            <Button type="button" variant="outline" className="ml-auto" onClick={() => setIsOpen(false)}>Close</Button>
+            {canEditMetadata && <Button key="edit" type="button" onClick={beginEdit}>Edit task</Button>}
+          </>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
