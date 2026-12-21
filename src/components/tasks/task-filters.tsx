@@ -94,7 +94,7 @@ export default function TaskFilters({ onFiltersChange, initialFilters }: TaskFil
   }
 
   return (
-    <div className="p-4 border rounded-lg bg-card space-y-4 shadow-sm">
+    <div className="p-3 border rounded-xl bg-card space-y-2">
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
             <div className="relative flex-1 w-full">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -107,9 +107,9 @@ export default function TaskFilters({ onFiltersChange, initialFilters }: TaskFil
             </div>
         </div>
 
-        <div className="flex flex-wrap gap-4 items-center pt-2">
+        <div className="flex flex-wrap gap-3 items-center">
             <div className="space-y-1">
-              <Label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Reporting Period</Label>
+              <Label className="text-xs font-medium text-muted-foreground">Reporting Period</Label>
               <div className="flex gap-2">
                   <Select value={filters.year} onValueChange={(value) => handleFilterChange('year', value)}>
                     <SelectTrigger className="w-full sm:w-[100px] h-9 text-xs font-bold"><SelectValue placeholder="Year" /></SelectTrigger>
@@ -128,7 +128,7 @@ export default function TaskFilters({ onFiltersChange, initialFilters }: TaskFil
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Responsible User</Label>
+              <Label className="text-xs font-medium text-muted-foreground">Assignee</Label>
               <Select value={filters.assigneeId} onValueChange={handleAssigneeChange}>
                   <SelectTrigger className="w-full sm:w-[180px] h-9 text-xs font-bold"><SelectValue placeholder="All Personnel" /></SelectTrigger>
                   <SelectContent>
@@ -143,7 +143,7 @@ export default function TaskFilters({ onFiltersChange, initialFilters }: TaskFil
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Workflow Status</Label>
+              <Label className="text-xs font-medium text-muted-foreground">Status</Label>
               <Select value={filters.status} onValueChange={(value) => handleFilterChange('status', value as TaskFilters['status'])}>
                   <SelectTrigger className="w-full sm:w-[140px] h-9 text-xs font-bold"><SelectValue placeholder="All Status" /></SelectTrigger>
                   <SelectContent>
@@ -157,7 +157,7 @@ export default function TaskFilters({ onFiltersChange, initialFilters }: TaskFil
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Priority</Label>
+              <Label className="text-xs font-medium text-muted-foreground">Priority</Label>
               <Select value={filters.priority} onValueChange={value => handleFilterChange('priority', value as TaskFilters['priority'])}>
                   <SelectTrigger className="w-full sm:w-[120px] h-9 text-xs font-bold"><SelectValue placeholder="Priority"/></SelectTrigger>
                   <SelectContent>
@@ -170,7 +170,7 @@ export default function TaskFilters({ onFiltersChange, initialFilters }: TaskFil
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Custom Date Selection</Label>
+              <Label className="text-xs font-medium text-muted-foreground">Date range</Label>
               <DateRangePicker
                   placeholder="Select range..."
                   date={filters.dateRange}
@@ -186,7 +186,7 @@ export default function TaskFilters({ onFiltersChange, initialFilters }: TaskFil
                     checked={filters.showMyTasksOnly}
                     onCheckedChange={(checked) => handleFilterChange('showMyTasksOnly', checked)}
                     />
-                    <Label htmlFor="my-tasks-switch" className="text-[10px] font-black uppercase tracking-widest text-slate-600 cursor-pointer">My Tasks Only</Label>
+                    <Label htmlFor="my-tasks-switch" className="text-xs font-semibold cursor-pointer">My Tasks Only</Label>
                 </div>
             )}
 

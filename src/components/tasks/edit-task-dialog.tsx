@@ -13,7 +13,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { format, formatDistanceToNow, parseISO, isValid } from 'date-fns';
+import { format, parseISO } from 'date-fns';
+import { taskIsLate, taskUpdates, taskDate } from './task-display';
 import { 
   Bell,
   Send, 
@@ -85,8 +86,11 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
 
   const canEditMetadata = isAdmin || isCreator;
 
+  const opened = React.useRef<string | null>(null);
   useEffect(() => {
-    if (taskToDisplay && isOpen) {
+    if (!isOpen) opened.current = null;
+    if (taskToDisplay && isOpen && opened.current !== taskToDisplay.id) {
+      opened.current = taskToDisplay.id;
       form.reset({
         title: (taskToDisplay.title || ''),
         description: (taskToDisplay.description || ''),
@@ -149,7 +153,10 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
   };
 
   const onSubmit = (data: TaskFormValues) => {
-    updateTask({ ...taskToDisplay, ...data, dueDate: data.dueDate.toISOString() });
+    if (!canEditMetadata) return;
+    const changes = Object.fromEntries(Object.keys(form.formState.dirtyFields).map(key=>[key,data[key as keyof TaskFormValues]]));
+    updateTask({ ...taskToDisplay, ...changes, dueDate: form.formState.dirtyFields.dueDate ? data.dueDate.toISOString() : taskToDisplay.dueDate });
+    form.reset(data);
     toast({ title: 'Task Updated' });
   };
 
@@ -161,45 +168,26 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
   const isAssignee = useMemo(() => user?.id && taskToDisplay.assigneeIds?.includes(user.id), [user, taskToDisplay]);
   const mySubtask = useMemo(() => user && taskToDisplay.subtasks?.[user.id], [user, taskToDisplay]);
   
-  const commentsArray = useMemo(() => {
-    const list = Array.isArray(taskToDisplay.comments) 
-      ? taskToDisplay.comments 
-      : Object.values(taskToDisplay.comments || {});
-    return list.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }, [taskToDisplay.comments]);
+  const commentsArray = useMemo(() => taskUpdates(taskToDisplay), [taskToDisplay.comments]);
 
   const shortId = useMemo(() => (taskToDisplay.id || '').slice(-6).toUpperCase(), [taskToDisplay.id]);
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent className="max-w-[95vw] md:max-w-6xl w-full h-auto max-h-[95vh] flex flex-col p-0 overflow-hidden bg-white shadow-2xl" onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="max-w-[95vw] md:max-w-6xl w-full h-auto max-h-[95dvh] gap-0 flex flex-col p-0 overflow-hidden bg-white shadow-2xl" onInteractOutside={(e) => e.preventDefault()}>
         
-        <DialogHeader className="p-8 pb-4 bg-white border-b relative shrink-0 flex flex-col items-start">
-          <div className="flex items-center justify-start gap-3 mb-2">
-              <div className="bg-[#E9F0FE] text-[#1E40AF] px-2 py-0.5 rounded font-mono font-bold text-[10px] border border-[#BFDBFE]">
-                  ID: {shortId}
-              </div>
-              <DialogTitle className="text-2xl font-black text-slate-900 tracking-tight uppercase">
-                  TASK DETAILS: {taskToDisplay.title}
-              </DialogTitle>
+        <DialogHeader className="border-b px-5 py-4 pr-12 shrink-0 text-left">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="bg-blue-50 text-blue-800 px-2 py-1 rounded font-mono text-xs select-all">ID {shortId}</span>
+            <DialogTitle className="text-xl text-slate-900 font-semibold break-words min-w-0">{taskToDisplay.title}</DialogTitle>
+            <Badge className={isCompleted?'bg-green-100 text-green-800':'bg-blue-100 text-blue-800'}>{taskToDisplay.status}</Badge>
+            {taskIsLate(taskToDisplay)&&<Badge className="bg-rose-50 text-rose-700">Overdue</Badge>}
           </div>
-          <div className="flex flex-col items-start gap-1">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-left">
-                ASSIGNED BY <span className="text-slate-600">{creator?.name?.toUpperCase()}</span>
-              </p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-left">
-                TO <span className="text-slate-600">{assignees.map(a => a.name?.toUpperCase()).join(', ')}</span>
-              </p>
-          </div>
-          <div className="mt-4">
-              <Badge className="h-8 px-6 rounded-md font-black text-[11px] uppercase tracking-[0.15em] shadow-sm pointer-events-none bg-[#2563EB] hover:bg-[#2563EB]">
-                {taskToDisplay.status}
-              </Badge>
-          </div>
+          <DialogDescription className="sr-only">Assignment, deadline and conversation</DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto visible-scrollbar">
-            <div className="p-8">
+        <div className="flex-1 min-h-0 overflow-y-auto visible-scrollbar">
+            <div className="p-4 md:p-6">
                 {taskToDisplay.status === 'Pending Approval' && (
                     <Alert className="mb-6 bg-[#EFF6FF] border-[#DBEAFE] shadow-sm">
                         <Bell className="h-4 w-4 text-[#1E40AF]" />
@@ -214,7 +202,7 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                     <div className="mb-8">
                         {(isCreator || isOverrideMode) ? (
                             <div className="grid grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-2">
-                                <Button className="bg-[#10B981] hover:bg-[#059669] text-white font-black uppercase tracking-widest text-[10px] h-12 rounded-lg shadow-sm" onClick={() => handleApprovalAction('approve')}>
+                                <Button className="bg-[#10B981] hover:bg-[#059669] text-white font-semibold text-sm h-12 rounded-lg shadow-sm" onClick={() => handleApprovalAction('approve')}>
                                     <ThumbsUp className="mr-2 h-4 w-4" /> {isOverrideMode ? 'OVERRIDE & APPROVE' : 'FINAL APPROVE'}
                                 </Button>
                                 <Button className="bg-[#EF4444] hover:bg-[#DC2626] text-white font-black uppercase tracking-widest text-[10px] h-12 rounded-lg shadow-sm" onClick={() => handleApprovalAction('return')}>
@@ -234,42 +222,38 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                 )}
 
                 {isAssignee && !isCompleted && taskToDisplay.status !== 'Pending Approval' && (
-                    <Button className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-black uppercase tracking-[0.2em] h-14 rounded-xl text-xs mb-8 shadow-lg transition-all active:scale-95" onClick={() => handleRequestStatusChange(mySubtask?.status === 'To Do' ? 'In Progress' : 'Done')}>
-                        {mySubtask?.status === 'To Do' ? 'START WORK STREAM' : 'SUBMIT FOR FINAL APPROVAL'}
+                    <Button className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-semibold h-10 rounded-lg text-sm mb-4 transition-all active:scale-95" onClick={() => handleRequestStatusChange(mySubtask?.status === 'To Do' ? 'In Progress' : 'Done')}>
+                        {mySubtask?.status === 'To Do' ? 'Start task' : 'Submit for approval'}
                     </Button>
                 )}
 
-                <div className="flex flex-col md:flex-row gap-10 items-start text-left">
+                <div className="flex flex-col md:flex-row gap-6 items-start text-left">
                     <div className="w-full md:w-1/2 space-y-6">
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                        <form id="task-metadata" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Task Title</Label>
-                                <div className="p-3 border-2 border-slate-100 rounded-lg bg-slate-50 font-bold text-slate-800 text-sm uppercase">
-                                    {taskToDisplay.title}
-                                </div>
+                                <Label className="text-sm font-semibold text-slate-700">Task title</Label>
+                                <Input aria-label="Task title" disabled={!canEditMetadata} {...form.register("title")} />
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Description</Label>
-                                <div className="p-4 border-2 border-slate-100 rounded-xl bg-white font-medium text-slate-600 text-sm leading-relaxed min-h-[120px]">
-                                    {taskToDisplay.description}
-                                </div>
+                                <Label className="text-sm font-semibold text-slate-700">Description</Label>
+                                <Textarea aria-label="Description" rows={3} disabled={!canEditMetadata} {...form.register("description")} />
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Resource Attachments</Label>
+                                <Label className="text-sm font-semibold text-slate-700">Resource link</Label>
                                 <div className="flex items-center gap-2">
                                     <Input {...form.register('link')} disabled={!canEditMetadata} placeholder="Add external link..." className="h-10 bg-slate-50 border-slate-200 text-xs italic" />
-                                    {taskToDisplay.link && (
+                                    {taskToDisplay.link && /^https?:\/\//i.test(taskToDisplay.link) && (
                                         <Button asChild size="icon" variant="outline" className="shrink-0 h-10 w-10 border-2">
-                                            <a href={taskToDisplay.link} target="_blank" rel="noopener noreferrer"><Paperclip className="h-4 w-4"/></a>
+                                            <a aria-label="Open resource link" href={taskToDisplay.link} target="_blank" rel="noopener noreferrer"><Paperclip className="h-4 w-4"/></a>
                                         </Button>
                                     )}
                                 </div>
                             </div>
-
+                            <div className="text-sm"><span className="font-semibold">Assigned by</span> · {creator?.name||'Former user'}</div>
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Assignee Status Tracker</Label>
+                                <Label className="text-sm font-semibold text-slate-700">Assignees</Label>
                                 <div className="space-y-2">
                                     {assignees.map(a => {
                                         const sub = taskToDisplay.subtasks?.[a.id];
@@ -300,7 +284,7 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Target Deadline</Label>
+                                    <Label className="text-sm font-semibold text-slate-700">Due date</Label>
                                     <Controller
                                         name="dueDate"
                                         control={form.control}
@@ -310,7 +294,7 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                                     />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Priority Level</Label>
+                                    <Label className="text-sm font-semibold text-slate-700">Priority</Label>
                                     <Controller
                                         name="priority"
                                         control={form.control}
@@ -328,20 +312,16 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                                 </div>
                             </div>
 
-                            {canEditMetadata && (
-                                <Button type="submit" className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-black uppercase tracking-[0.1em] text-[11px] h-12 rounded-lg">
-                                    UPDATE TASK METADATA
-                                </Button>
-                            )}
+                            {Object.values(form.formState.errors).map((error,i)=><p key={i} role="alert" className="text-sm text-rose-700">{error?.message}</p>)}
                         </form>
                     </div>
 
-                    <div className="w-full md:w-1/2 p-6 rounded-2xl bg-[#F8FAFC] border-2 border-slate-100 flex flex-col min-h-[500px]">
+                    <div className="w-full min-w-0 md:w-1/2 md:border-l md:pl-6 flex flex-col self-stretch">
                         <div className="flex items-center justify-between mb-6">
                             <div className="flex items-center gap-2">
                                 <MessageSquare className="h-4 w-4 text-slate-400" />
-                                <h3 className="font-black text-[11px] uppercase tracking-[0.2em] text-slate-500">
-                                    Interaction Log
+                                <h3 className="font-semibold text-base text-slate-900">
+                                    Activity &amp; replies
                                 </h3>
                             </div>
                             <Badge variant="outline" className="font-black text-[9px] h-5 border-slate-200 text-slate-400 bg-white">
@@ -349,8 +329,9 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                             </Badge>
                         </div>
 
-                        <ScrollArea className="flex-1 pr-4 mb-6">
-                            <div className="space-y-6">
+                        <div className="overflow-y-auto max-h-[42vh] pr-2 mb-5">
+                          <div className="space-y-4 border-l pl-3">
+                            <div className="text-sm text-slate-600 break-words">{creator?.name||'Former user'} created this task · {taskDate(taskToDisplay.createdAt,true)}</div>
                                 {commentsArray.map((c, index) => {
                                     const author = users.find(u => u.id === c.userId);
                                     return (
@@ -361,12 +342,12 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                                             </Avatar>
                                             <div className="flex-1 space-y-1.5 min-w-0">
                                                 <div className="flex justify-between items-baseline gap-2">
-                                                    <span className="font-black text-[#2563EB] text-[11px] uppercase tracking-wider">{author?.name}</span>
-                                                    <span className="text-[9px] text-slate-400 font-bold italic shrink-0">
-                                                        {c.date ? formatDistanceToNow(new Date(c.date), { addSuffix: true }) : ''}
+                                                    <span className="font-semibold text-blue-700 text-sm">{author?.name}</span>
+                                                    <span className="text-xs text-slate-500">
+                                        {taskDate(c.date,true)}
                                                     </span>
                                                 </div>
-                                                <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200/60">
+                                                <div className="bg-slate-50 p-3 rounded-lg break-words">
                                                     <p className="text-[13px] text-slate-700 font-medium leading-relaxed whitespace-pre-wrap">{c.text}</p>
                                                 </div>
                                             </div>
@@ -374,22 +355,21 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                                     )
                                 })}
                             </div>
-                        </ScrollArea>
+                        </div>
 
                         <div className="relative mt-auto">
                             <Textarea 
                                 placeholder="Add an update or reply..." 
-                                className="bg-white border-2 border-slate-200 pr-14 min-h-[120px] text-sm font-bold focus-visible:ring-blue-100 rounded-xl shadow-sm" 
+                              className="bg-white border-slate-200 min-h-[110px] pb-12 text-sm"
                                 value={newComment}
                                 onChange={e => setNewComment(e.target.value)}
                             />
                             <Button 
-                                size="icon" 
-                                className="absolute right-3 bottom-3 h-9 w-9 rounded-full bg-[#2563EB] hover:bg-blue-700 text-white shadow-lg transition-all disabled:bg-slate-300" 
+                                size="sm" className="absolute right-2 bottom-2 gap-2"
                                 onClick={handleAddComment} 
                                 disabled={!newComment.trim()}
                             >
-                                <Send className="h-4 w-4" />
+                                <Send className="h-4 w-4" /> Post update
                             </Button>
                         </div>
                     </div>
@@ -397,12 +377,12 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
             </div>
         </div>
 
-        <DialogFooter className="p-4 bg-slate-50 border-t flex justify-between items-center w-full px-8 shrink-0">
+        <DialogFooter className="border-t p-3 sm:px-6 flex-row flex-wrap items-center gap-2 shrink-0">
             {(isAdmin || isCreator) ? (
                 <AlertDialog>
                     <AlertDialogTrigger asChild>
                         <Button variant="ghost" className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-black uppercase tracking-widest text-[10px] h-10">
-                            <Trash2 className="mr-2 h-4 w-4" /> Delete Forever
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete task
                         </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
@@ -420,9 +400,8 @@ export default function EditTaskDialog({ isOpen, setIsOpen, task }: EditTaskDial
                 <div />
             )}
             
-            <Button variant="outline" onClick={() => setIsOpen(false)} className="h-10 px-10 font-black uppercase tracking-[0.2em] border-2 text-[10px] hover:bg-white shadow-sm">
-                Close Interface
-            </Button>
+          <Button variant="outline" className="ml-auto" onClick={() => setIsOpen(false)}>Close</Button>
+          {canEditMetadata&&<Button type="submit" form="task-metadata">Save changes</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

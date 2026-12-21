@@ -39,3 +39,11 @@
  .viewSwitch button svg{display:none}
  .planner .metrics>button>svg{display:none}
 }
+
+.categoryLabel{display:inline-block;max-width:145px;overflow-wrap:anywhere;border-radius:5px;padding:4px 8px;font-size:12px;font-weight:500;color:#1e40af;background:#e0edff}
+.categoryLabel[data-category=Routine]{background:#dcfce7;color:#166534}
+.categoryLabel[data-category=HR]{background:#ede9fe;color:#5b21b6}
+.categoryLabel[data-category=Store]{background:#fef3c7;color:#92400e}
+.categoryLabel[data-category=HSE]{background:#ccfbf1;color:#115e59}
+.categoryLabel[data-category=Assets]{background:#fce7f3;color:#9d174d}
+@media(max-width:600px){.tableScroll td[data-column=category]{grid-column:2;grid-row:2;text-align:right}}

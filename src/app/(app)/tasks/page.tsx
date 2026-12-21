@@ -195,10 +195,10 @@ export default function TasksPage() {
 
   return (
     <>
-      <div className="flex flex-col h-full space-y-6">
-        <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
+      <div className="flex flex-col h-full min-w-0 gap-3">
+        <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight">
               {isArchiveView ? 'Task Archives' : 'Task Management'}
             </h1>
             <p className="text-muted-foreground text-sm font-medium">
@@ -206,7 +206,7 @@ export default function TasksPage() {
                 ? 'Reviewing historical records. This view is locked to list mode for efficiency.'
                 : isSearching 
                 ? 'Displaying filtered results across active and archived tasks.' 
-                : 'Monitor active workflows, track progress, and coordinate tasks.'}
+                : 'Track assignments, deadlines and approvals.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -215,20 +215,20 @@ export default function TasksPage() {
               {!isSearching && !isArchiveView && (
                 <div className="flex bg-muted p-1 rounded-lg border mr-2 shadow-sm">
                   <Button 
-                      variant={effectiveViewMode === 'kanban' ? 'secondary' : 'ghost'} 
+                      variant={effectiveViewMode === 'kanban' ? 'default' : 'ghost'}
                       size="sm" 
-                      className="h-8 text-[10px] font-black uppercase tracking-widest"
+                      className="h-8 text-sm font-semibold"
                       onClick={() => setViewMode('kanban')}
                   >
-                      <LayoutGrid className="mr-2 h-3.5 w-3.5" /> KANBAN
+                      <LayoutGrid className="mr-2 h-3.5 w-3.5" /> Kanban
                   </Button>
                   <Button 
-                      variant={effectiveViewMode === 'overview' ? 'secondary' : 'ghost'} 
+                      variant={effectiveViewMode === 'overview' ? 'default' : 'ghost'}
                       size="sm" 
-                      className="h-8 text-[10px] font-black uppercase tracking-widest"
+                      className="h-8 text-sm font-semibold"
                       onClick={() => setViewMode('overview')}
                   >
-                      <List className="mr-2 h-3.5 w-3.5" /> OVERVIEW
+                      <List className="mr-2 h-3.5 w-3.5" /> Overview
                   </Button>
                 </div>
               )}
