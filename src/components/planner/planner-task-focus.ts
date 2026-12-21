@@ -10,6 +10,7 @@ export function taskTiming(row: Row, today: string) {
 export function includeInTaskView(row: Row, today:string, tab:string, from:string, to:string, status:string, futureMonth:boolean) {
  const timing=taskTiming(row,today);
  const explicitDate=!!from || !!to || futureMonth;
+ if(tab==='All')return true;
  if(tab==='Pending Tasks')return timing!=='closed' && (timing!=='upcoming'||explicitDate);
  if(tab==='Current Tasks')return timing==='today';
  if(tab==='Upcoming')return timing==='upcoming';

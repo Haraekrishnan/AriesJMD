@@ -5,7 +5,8 @@ import { CalendarDays, Bell, List, Search, SlidersHorizontal, AlertCircle, Clipb
 import { useAuth } from '@/contexts/auth-provider';
 import { usePlanner } from '@/contexts/planner-provider';
 import { useToast } from '@/hooks/use-toast';
-import { ref, update } from 'firebase/database';
+import { completion, istParts, statusChanges } from './completion';
+import { ref, push, update } from 'firebase/database';
 import { rtdb } from '@/lib/rtdb';
 import type { PlannerEvent } from '@/lib/types';
 import EventInstanceDialog from './EventInstanceDialog';
@@ -22,15 +23,15 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import styles from './planner-dashboard.module.css';
 
 type Instance = { event: PlannerEvent; eventDate: Date };
-type Props = { selectedUserId: string; visibleUserIds: string[]; selectedDate: Date | undefined; setSelectedDate: (date: Date | undefined) => void; currentMonth: Date; setCurrentMonth: (date: Date) => void };
-const tabs = ['All Tasks', 'Current Tasks', 'Overdue', 'New updates', 'Completed', 'Upcoming'];
+type Props = { reviewTeam?: () => void; selectedUserId: string; visibleUserIds: string[]; selectedDate: Date | undefined; setSelectedDate: (date: Date | undefined) => void; currentMonth: Date; setCurrentMonth: (date: Date) => void };
+const tabs = ['All', 'All Tasks', 'Current Tasks', 'Overdue', 'New updates', 'Completed', 'Upcoming'];
 const statuses = ['Not Started', 'In Progress', 'Pending', 'Completed', 'Not Applicable'] as const;
 export default function PlannerDashboard(props: Props) {
   const { selectedUserId, visibleUserIds, selectedDate, setSelectedDate, currentMonth, setCurrentMonth } = props;
   const { user, users } = useAuth();
   const { getExpandedPlannerEvents, dailyPlannerComments, plannerEvents, deletePlannerEvent, stopPlannerEventFromToday, permanentlyDeletePlannerEvent, addPlannerEventComment } = usePlanner();
   const { toast } = useToast();
-  const [tab, setTab] = useState('All Tasks');
+  const [tab, setTab] = useState('All');
   const [assignment, setAssignment] = useState('all');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -66,16 +67,24 @@ export default function PlannerDashboard(props: Props) {
     return () => observer.disconnect();
   }, []);
   useEffect(() => { setRemarkEditor(null); setRemarkDrafts({}); }, [user?.id]);
+  const [showAgenda,setShowAgenda] = useState(false);
+  const [teamMode,setTeamMode] = useState(false);
   const [calendarView,setCalendarView] = useState(false);
   const [moreFilters,setMoreFilters] = useState(false);
   useEffect(() => { setView(null); setEditing(null); setDeleting(null); setStopping(null); setPurging(null); }, [selectedUserId, visibleUserIds]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const rowKey = (r: Instance) => `${r.event.id}:${format(r.eventDate, 'yyyy-MM-dd')}`;
   const [saving, setSaving] = useState<string | null>(null);
-  const [today,setToday] = useState(()=>format(new Date(),'yyyy-MM-dd'));
-  useEffect(()=>{const timer=setInterval(()=>setToday(format(new Date(),'yyyy-MM-dd')),30000);return ()=>clearInterval(timer)},[]);
+  const [today,setToday] = useState(()=>istParts(new Date().toISOString()).date);
+  useEffect(()=>{const timer=setInterval(()=>setToday(istParts(new Date().toISOString()).date),30000);return ()=>clearInterval(timer)},[]);
   const day = (r: Instance) => format(r.eventDate, 'yyyy-MM-dd');
   const state = (r: Instance) => r.event.instanceStatuses?.[day(r)] || 'Not Started';
+  const completionLabel = (r: Instance) => {
+    const result = completion(r.event,day(r));
+    return result && <small className={styles.completedAt} data-late={result.late} title="Completed (IST)">
+      {result.label}{result.late && <strong>Completed late</strong>}
+    </small>;
+  };
   const name = (id: string) => users.find(u => u.id === id)?.name || 'Former user';
   const assignedBy = (event: PlannerEvent) => event.creatorId && event.creatorId === event.userId ? 'Own task' : event.creatorId ? name(event.creatorId) : 'Unknown';
   const rows = useMemo(() => {
@@ -105,7 +114,7 @@ export default function PlannerDashboard(props: Props) {
     return [...merged,...overdue].sort((a,b)=>plannerTaskOrder(a,b,today));
   }, [rows,overdueRows,completedInRange,currentMonth,today,plannerEvents,selectedUserId,visibleUserIds,getExpandedPlannerEvents,from,to]);
   const taskOwnerId = selectedUserId === ALL_PLANNERS ? user?.id : selectedUserId;
-  const matchesTab = (r: Instance, selected: string) => ['All Tasks','Pending Tasks','Current Tasks'].includes(selected) ||
+  const matchesTab = (r: Instance, selected: string) => ['All','All Tasks','Pending Tasks','Current Tasks'].includes(selected) ||
     (selected === 'My Tasks' && r.event.userId === taskOwnerId) ||
     (selected === 'Delegated Tasks' && r.event.creatorId !== r.event.userId && (selectedUserId === ALL_PLANNERS || r.event.creatorId === selectedUserId)) ||
     (selected === 'Completed' && state(r) === 'Completed') ||
@@ -140,12 +149,15 @@ export default function PlannerDashboard(props: Props) {
   const openUpdates = () => {setCalendarView(false);setAssignment('all');setTab('New updates');setFrom('');setTo('');setStatus('');setCategory('');setLocation('');setQuery('');setPage(1);document.getElementById('planner-task-table')?.scrollIntoView({behavior:'smooth'});};
 
   const matchesAssignment = (r:Instance) => assignment==='all' || (assignment==='mine' && r.event.userId===taskOwnerId) || (assignment==='delegated' && r.event.creatorId!==r.event.userId && (selectedUserId===ALL_PLANNERS || r.event.creatorId===selectedUserId)) || (assignment==='pending' && !['Completed','Not Applicable'].includes(state(r)));
-  const filtered = (tab==='New updates'?newUpdates:tab==='Overdue'?overdueRows:tableRows).filter(r => matchesAssignment(r) && (tab==='New updates'||(matchesTab(r, tab) && includeInTaskView(r,today,tab,from,to,status,format(currentMonth,'yyyy-MM')>today.slice(0,7)))) && (!status || state(r) === status) && (!category || r.event.category === category) && (!location || r.event.location === location) && (((!from || day(r) >= from) && (!to || day(r) <= to)) || (state(r)==='Completed'&&!!r.event.completionDates?.[day(r)])) && [r.event.id,r.event.title, r.event.description, r.event.equipmentRef, r.event.location, name(r.event.userId), name(r.event.creatorId), ...comments(r).flatMap(c=>[c.text,name(c.userId)])].join(' ').toLowerCase().includes(query.toLowerCase().trim())).sort((a,b)=> {if(tab==='New updates')return (preview(b)?.date||'').localeCompare(preview(a)?.date||'');const rank=(r:Instance)=>({overdue:0,today:1,upcoming:2,closed:3}[taskTiming(r,today)]);return rank(a)-rank(b)||plannerTaskOrder(a,b,today);});
+  const completedKeys = new Set(completedInRange.map(rowKey));
+  const filtered = (tab==='New updates'?newUpdates:tab==='Overdue'?overdueRows:tab==='Completed'?tableRows.filter(r=>!r.event.completionDates?.[day(r)]||completedKeys.has(rowKey(r))):tableRows).filter(r => matchesAssignment(r) && (tab==='New updates'||(matchesTab(r, tab) && includeInTaskView(r,today,tab,from,to,status,format(currentMonth,'yyyy-MM')>today.slice(0,7)))) && (!status || state(r) === status) && (!category || r.event.category === category) && (!location || r.event.location === location) && (((!from || day(r) >= from) && (!to || day(r) <= to)) || (state(r)==='Completed'&&!!r.event.completionDates?.[day(r)])) && [r.event.id,r.event.title, r.event.description, r.event.equipmentRef, r.event.location, name(r.event.userId), name(r.event.creatorId), ...comments(r).flatMap(c=>[c.text,name(c.userId)])].join(' ').toLowerCase().includes(query.toLowerCase().trim())).sort((a,b)=> {if(tab==='New updates')return (preview(b)?.date||'').localeCompare(preview(a)?.date||'');const rank=(r:Instance)=>({overdue:0,today:1,upcoming:2,closed:3}[taskTiming(r,today)]);return rank(a)-rank(b)||plannerTaskOrder(a,b,today);});
   useEffect(() => { setPage(1); setSelected(new Set()); }, [query, status, category, location, tab, assignment, from, to, size, currentMonth, selectedUserId]);
   const pages = Math.max(1, Math.ceil(filtered.length / size));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * size, currentPage * size);
-  const daily = rows.filter(r => isSameDay(r.eventDate, selectedDate || new Date()));
+  const daily = Array.from(new Map([...rows,...completedInRange].map(r=>[rowKey(r),r])).values())
+    .filter(r => isSameDay(r.eventDate, selectedDate || new Date()) ||
+      completion(r.event,day(r)) && r.event.completionDates?.[day(r)]===format(selectedDate||new Date(),'yyyy-MM-dd'));
 
   const canEdit = (r: Instance) => user?.role === 'Admin' || r.event.creatorId === user?.id;
   const canUpdate = (r: Instance) => !!user?.id && r.event.userId === user.id;
@@ -153,7 +165,10 @@ export default function PlannerDashboard(props: Props) {
     if (!canUpdate(r)) return;
     const key = `${r.event.id}/${day(r)}`; setSaving(key);
     if(value===state(r)){setSaving(null);return;}
-    try { await update(ref(rtdb, 'plannerEvents/'+r.event.id), { ['instanceStatuses/'+day(r)]: value, ['completionDates/'+day(r)]:value==='Completed'?format(new Date(),'yyyy-MM-dd'):null }); }
+    try {
+      const target = ref(rtdb, 'plannerEvents/'+r.event.id);
+      await update(target, statusChanges(day(r),value,user!.id,new Date().toISOString(),push(target).key!));
+    }
     catch { toast({ variant: 'destructive', title: 'Could not save task status. Please try again.' }); }
     finally { setSaving(null); }
   };
@@ -202,8 +217,8 @@ export default function PlannerDashboard(props: Props) {
     try {
       const ExcelJS = await import('exceljs');
       const workbook = new ExcelJS.Workbook(); const sheet = workbook.addWorksheet('Planner');
-      sheet.columns = ['Date','Time','Task / Activity','Category','Equipment / Ref.','Location','Assigned To','Assigned / Delegated By','Status','Completed on','Comments / Replies'].map(header => ({header, width: header === 'Comments / Replies' ? 70 : 24}));
-      filtered.filter(r => !selected.size || selected.has(rowKey(r))).forEach(r => sheet.addRow([day(r),r.event.time || '',r.event.title,r.event.category || '',r.event.equipmentRef || '',r.event.location || '',name(r.event.userId),assignedBy(r.event),state(r),r.event.completionDates?.[day(r)]||'',comments(r).map(c => `${name(c.userId)} (${c.date}): ${c.text}`).join('\n')]));
+      sheet.columns = ['Date','Time','Task / Activity','Category','Equipment / Ref.','Location','Assigned To','Assigned / Delegated By','Status','Completed on (IST)','Comments / Replies'].map(header => ({header, width: header === 'Comments / Replies' ? 70 : 24}));
+      filtered.filter(r => !selected.size || selected.has(rowKey(r))).forEach(r => sheet.addRow([day(r),r.event.time || '',r.event.title,r.event.category || '',r.event.equipmentRef || '',r.event.location || '',name(r.event.userId),assignedBy(r.event),state(r),completion(r.event,day(r))?.label||'',comments(r).map(c => `${name(c.userId)} (${c.date}): ${c.text}`).join('\n')]));
       sheet.eachRow(row => row.eachCell(cell => { cell.alignment = { wrapText: true, vertical: 'top' }; }));
       const url = URL.createObjectURL(new Blob([await workbook.xlsx.writeBuffer()]));
       const link = document.createElement('a'); link.href = url; link.download = `Planner_${format(currentMonth,'yyyy-MM')}.xlsx`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -221,7 +236,7 @@ export default function PlannerDashboard(props: Props) {
   const calendarDays = eachDayOfInterval({start:startOfWeek(startOfMonth(currentMonth)),end:endOfWeek(endOfMonth(currentMonth))});
   const calendarRows = Array.from(new Map([...rows,...completedInRange].map(r=>[rowKey(r),r])).values()).filter(r=>matchesAssignment(r)&&(!status||state(r)===status)&&(!category||r.event.category===category)&&(!location||r.event.location===location)&&[r.event.id,r.event.title,r.event.description,name(r.event.userId),...comments(r).map(c=>c.text)].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
   const changeMonth = (offset:number) => {setCurrentMonth(addMonths(currentMonth,offset));setFrom('');setTo('');};
-  const showDay = (date:Date) => {setCurrentMonth(date);setSelectedDate(date);setFrom(format(date,'yyyy-MM-dd'));setTo(format(date,'yyyy-MM-dd'));setTab('All Tasks');setCalendarView(false);setStatus('');setPage(1);};
+  const showDay = (date:Date) => {setCurrentMonth(date);setSelectedDate(date);setFrom(format(date,'yyyy-MM-dd'));setTo(format(date,'yyyy-MM-dd'));setTab('All');setCalendarView(false);setStatus('');setPage(1);};
   return <div className={styles.planner}>
 
     <form className="flex flex-wrap items-center gap-2" onSubmit={e=>{e.preventDefault();openId(lookup)}}>
@@ -230,23 +245,27 @@ export default function PlannerDashboard(props: Props) {
       {notFound&&<span role="alert">Task unavailable or outside your access.</span>}
     </form>
     <section className={styles.metrics} aria-label="Planner summary">{cards.map(c=><button key={c.title} data-tone={c.tone} onClick={()=>selectTaskTab(c.tab)}><c.icon size={18}/><span><span>{c.title}</span><strong>{c.value}</strong></span></button>)}</section>
-    <div className={styles.workspace}>
-      <aside className={styles.calendarRail} aria-label="Calendar and selected day agenda">
-        <h2>Calendar</h2>
+    <div className={styles.dateBar}>
         <div className={styles.monthNav}><button aria-label="Previous month" onClick={()=>changeMonth(-1)}><ChevronLeft size={18}/></button><label><span>{format(currentMonth,'MMMM yyyy')}</span><input aria-label="Choose calendar month" type="month" value={format(currentMonth,'yyyy-MM')} onChange={e=>{if(e.target.value){setCurrentMonth(new Date(e.target.value+'-01T00:00:00'));setFrom('');setTo('');}}}/></label><button aria-label="Next month" onClick={()=>changeMonth(1)}><ChevronRight size={18}/></button><button className={styles.todayButton} onClick={()=>{setCurrentMonth(new Date());setSelectedDate(new Date());setFrom('');setTo('');}}>Today</button></div>
+        <button aria-expanded={showAgenda} onClick={()=>setShowAgenda(v=>!v)}>{showAgenda?'Hide agenda':'Show agenda'}</button>
+    </div>
+    <div className={styles.workspace} data-agenda={showAgenda}>
+      {showAgenda&&<aside className={styles.calendarRail} aria-label="Calendar and selected day agenda">
+        <h2>Calendar</h2>
+
         <div className={styles.calendar}>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><small key={d}>{d}</small>)}{calendarDays.map(d=><button key={format(d,'yyyy-MM-dd')} className={isSameDay(d,selectedDate||new Date())?styles.selectedDay:''} data-outside={!isSameMonth(d,currentMonth)} aria-label={format(d,'PPPP')} aria-pressed={isSameDay(d,selectedDate||new Date())} onClick={()=>{setSelectedDate(d);if(!isSameMonth(d,currentMonth))setCurrentMonth(d);}}><b>{format(d,'d')}</b><span>{rows.filter(r=>isSameDay(r.eventDate,d)).slice(0,3).map((r,i)=><i key={i} data-timing={taskTiming(r,today)}/>)}</span></button>)}</div>
         <section className={styles.agenda}><header><h3>{format(selectedDate||new Date(),'EEEE, d MMMM')}</h3><span>{daily.length} tasks</span></header><div className={styles.agendaList}>{daily.length?daily.map(r=><button key={rowKey(r)} onClick={()=>setView(r)}><i/><time>{r.event.time||'—'}</time><span>{r.event.title}</span></button>):<p>No tasks scheduled for this day.</p>}</div><button className={styles.textLink} onClick={()=>showDay(selectedDate||new Date())}>View day tasks →</button></section>
         <div className={styles.calendarKey}>Key: <span><i/>Today</span><span><i/>Overdue</span></div>
-      </aside>
+      </aside>}
       <section className={styles.panel} id="planner-task-table">
-        <header className={styles.registerTop}><h2>Tasks</h2><div><div className={styles.viewSwitch} aria-label="Planner view"><button aria-pressed={!calendarView} onClick={()=>setCalendarView(false)}><List size={17}/>List view</button><button aria-pressed={calendarView} onClick={()=>{setFrom('');setTo('');setCalendarView(true);}}><CalendarDays size={17}/>Calendar view</button></div><button onClick={exportExcel}><Download size={17}/>{selected.size?'Export selected ('+selected.size+')':'Export'}</button></div></header>
+        <header className={styles.registerTop}><h2>{teamMode&&!calendarView?"Team review":"Tasks"}</h2><div><div className={styles.viewSwitch} aria-label="Planner view"><button aria-pressed={!calendarView&&!teamMode} onClick={()=>{setTeamMode(false);setCalendarView(false);}}><List size={17}/>Register</button><button aria-pressed={calendarView} onClick={()=>{setFrom('');setTo('');setCalendarView(true);}}><CalendarDays size={17}/>Calendar</button>{props.reviewTeam&&<button aria-pressed={!calendarView&&teamMode} onClick={()=>{setTeamMode(true);setAssignment('all');setQuery('');setCategory('');setLocation('');selectTaskTab('All');props.reviewTeam?.();}}>Team review</button>}</div><button onClick={exportExcel}><Download size={17}/>{selected.size?'Export selected ('+selected.size+')':'Export'}</button></div></header>
         {newUpdates.length>0&&<aside className={styles.updateNotice} role="status"><Bell size={20}/><strong>{newUpdates.length} {newUpdates.length===1?'task has':'tasks have'} unread updates</strong><button onClick={openUpdates}>Review updates →</button></aside>}
-        <div className={styles.toolbar}><nav className={styles.tabs} aria-label="Task lists">{tabs.map(t=><button key={t} aria-pressed={tab===t&&!calendarView} onClick={()=>selectTaskTab(t)}>{t==='All Tasks'?'Open work':t==='Current Tasks'?'Today':t}<small data-tab={t}>{t==='New updates'?newUpdates.length:t==='Overdue'?overdueRows.length:tableRows.filter(r=>matchesTab(r,t)&&includeInTaskView(r,today,t,'','','',false)).length}</small></button>)}</nav></div>
-        <div className={styles.filters}><select aria-label="Assignment scope" value={assignment} onChange={e=>setAssignment(e.target.value)}><option value="all">All assignments</option><option value="mine">My tasks</option><option value="delegated">Delegated tasks</option><option value="pending">Pending tasks</option></select><label className={styles.searchField}><Search size={17}/><input aria-label="Search tasks" placeholder="Search tasks or people…" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Status</option>{statuses.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter location" value={location} onChange={e=>setLocation(e.target.value)}><option value="">Location</option>{[...new Set(rows.map(r=>r.event.location).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select><button aria-expanded={moreFilters} onClick={()=>setMoreFilters(!moreFilters)}><SlidersHorizontal size={17}/>Filters</button></div>
+        <div className={styles.toolbar}><nav className={styles.tabs} aria-label="Task lists">{tabs.map(t=><button key={t} aria-pressed={tab===t&&!calendarView} onClick={()=>selectTaskTab(t)}>{t==='All Tasks'?'Open work':t==='Current Tasks'?'Today':t}<small data-tab={t}>{t==='New updates'?newUpdates.length:t==='Overdue'?overdueRows.length:t==='Completed'?tableRows.filter(r=>state(r)==='Completed'&&(!r.event.completionDates?.[day(r)]||completedKeys.has(rowKey(r)))).length:tableRows.filter(r=>matchesTab(r,t)&&includeInTaskView(r,today,t,'','','',false)).length}</small></button>)}</nav></div>
+        <div className={styles.filters}><select aria-label="Assignment scope" value={assignment} onChange={e=>setAssignment(e.target.value)}><option value="all">All assignments</option><option value="mine">My tasks</option><option value="delegated">Delegated tasks</option><option value="pending">Pending tasks</option></select><label className={styles.searchField}><Search size={17}/><input aria-label="Search tasks" placeholder="Search by task, ID or person…" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Status</option>{statuses.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter location" value={location} onChange={e=>setLocation(e.target.value)}><option value="">Location</option>{[...new Set(rows.map(r=>r.event.location).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select><button aria-expanded={moreFilters} onClick={()=>setMoreFilters(!moreFilters)}><SlidersHorizontal size={17}/>Filters</button></div>
         {moreFilters&&<div className={styles.extraFilters}><label>Category<select aria-label="Filter category" value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{[...new Set(rows.map(r=>r.event.category).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select></label><label>From<input aria-label="From date" type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To<input aria-label="To date" type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><button onClick={()=>showDay(new Date())}>Today</button><button onClick={()=>showDay(addDays(new Date(),1))}>Tomorrow</button><button onClick={()=>{setCurrentMonth(new Date());selectTaskTab('Overdue');}}>Earlier unfinished tasks</button><button onClick={()=>{setQuery('');setStatus('');setCategory('');setLocation('');setFrom('');setTo('');setAssignment('all');}}>Clear filters</button></div>}
         <p className={styles.listHint}>{calendarView?'Calendar view · Select a task to view its details':tab==='Overdue'?'Overdue across all months':tab==='New updates'?'Active unread assignments and replies across all dates':from||to?'Showing tasks for the selected dates':'Add remarks directly from each task row.'}{!calendarView&&tab==='All Tasks'&&!from&&!to&&<span>Overdue and current tasks · Future tasks hidden</span>}</p>
         {calendarView&&<div className={styles.monthView}><div className={styles.monthWeekdays}>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><span key={d}>{d}</span>)}</div><div className={styles.monthGrid}>{calendarDays.map(d=>{const items=calendarRows.filter(r=>isSameDay(r.eventDate,d)||(state(r)==='Completed'&&r.event.completionDates?.[day(r)]===format(d,'yyyy-MM-dd')));return <section key={format(d,'yyyy-MM-dd')} data-outside={!isSameMonth(d,currentMonth)}><button className={styles.monthDate} aria-label={'View tasks for '+format(d,'PPPP')} aria-current={isSameDay(d,new Date())?'date':undefined} onClick={()=>showDay(d)}>{format(d,'d')}</button>{items.slice(0,3).map(r=><button key={rowKey(r)} className={styles.monthEvent} data-timing={taskTiming(r,today)} onClick={()=>setView(r)}><time>{isSameDay(r.eventDate,d)?r.event.time:'Completed · due '+day(r)+' '}</time>{r.event.title}{taskTiming(r,today)==='overdue'?' · Overdue':state(r)==='Completed'?' ✓ '+(r.event.completionDates?.[day(r)]||''):''}</button>)}{items.length>3&&<button className={styles.moreEvents} onClick={()=>showDay(d)}>+{items.length-3} more</button>}</section>;})}</div></div>}
-      <div className={styles.tableScroll} hidden={calendarView} ref={tableViewportRef}><table><thead><tr><th><input type="checkbox" aria-label="Select this page for export" checked={visible.length > 0 && visible.every(r=>selected.has(rowKey(r)))} onChange={e=>setSelected(previous=>{const next=new Set(previous);visible.forEach(r=>e.target.checked?next.add(rowKey(r)):next.delete(rowKey(r)));return next;})}/></th>{['Task / Activity','Assigned to','Due date','Status','Remarks / Latest update','Actions'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map((r,i)=><Fragment key={rowKey(r)}><tr data-unread={unread(r).length>0} data-timing={taskTiming(r,today)} data-editing={remarkEditor===rowKey(r)}><td><input type="checkbox" aria-label={`Select ${r.event.title} for export`} checked={selected.has(rowKey(r))} onChange={e=>setSelected(previous=>{const next=new Set(previous);e.target.checked?next.add(rowKey(r)):next.delete(rowKey(r));return next;})}/></td><td data-column="task"><button className={styles.taskTitle} onClick={()=>setView(r)}>{unread(r).length>0&&<span className={styles.unreadDot}/>} {r.event.title}</button><small className={styles.taskMeta}>ID <code className="select-all break-all">{r.event.id}</code></small><small className={styles.taskMeta}>{r.event.category||'General'}{r.event.location?' · '+r.event.location:''}{r.event.equipmentRef?' · '+r.event.equipmentRef:''}</small></td><td data-column="owner">{person(r)}</td><td data-column="due">{format(r.eventDate,'dd MMM yyyy')}{r.event.time&&<small className={styles.taskMeta}>{r.event.time}</small>}<small className={styles.timingLabel} data-timing={taskTiming(r,today)}>{({overdue:'Overdue',today:'Today',upcoming:'Upcoming',closed:'Closed'})[taskTiming(r,today)]}</small></td><td data-column="status">{canUpdate(r) ? <select className={styles.badge} data-status={state(r)} aria-label={`Status for ${r.event.title} on ${day(r)}`} value={state(r)} disabled={saving===`${r.event.id}/${day(r)}`} onChange={e=>updateStatus(r,e.target.value)}>{statuses.map(s=><option key={s}>{s}</option>)}</select> : badge(r)}{state(r)==='Completed'&&r.event.completionDates?.[day(r)]&&<small className={styles.taskMeta}>Completed {r.event.completionDates[day(r)]}</small>}</td><td data-column="remark"><button className={styles.remark} title={preview(r)?.text||'No updates yet'} onClick={()=>setView(r)}>
+      <div className={styles.tableScroll} hidden={calendarView} ref={tableViewportRef}><table><thead><tr><th><input type="checkbox" aria-label="Select this page for export" checked={visible.length > 0 && visible.every(r=>selected.has(rowKey(r)))} onChange={e=>setSelected(previous=>{const next=new Set(previous);visible.forEach(r=>e.target.checked?next.add(rowKey(r)):next.delete(rowKey(r)));return next;})}/></th>{['Task / Activity','Assigned to','Due date','Status','Remarks / Latest update','Actions'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map((r,i)=><Fragment key={rowKey(r)}><tr data-unread={unread(r).length>0} data-timing={taskTiming(r,today)} data-editing={remarkEditor===rowKey(r)}><td><input type="checkbox" aria-label={`Select ${r.event.title} for export`} checked={selected.has(rowKey(r))} onChange={e=>setSelected(previous=>{const next=new Set(previous);e.target.checked?next.add(rowKey(r)):next.delete(rowKey(r));return next;})}/></td><td data-column="task"><button className={styles.taskTitle} onClick={()=>setView(r)}>{unread(r).length>0&&<span className={styles.unreadDot}/>} {r.event.title}</button><small className={styles.taskMeta}>ID <code className="select-all break-all">{r.event.id}</code></small></td><td data-column="owner">{person(r)}</td><td data-column="due">{format(r.eventDate,'dd MMM yyyy')}{r.event.time&&<small className={styles.taskMeta}>{r.event.time}</small>}<small className={styles.timingLabel} data-timing={taskTiming(r,today)}>{({overdue:'Overdue',today:'Today',upcoming:'Upcoming',closed:'Closed'})[taskTiming(r,today)]}</small></td><td data-column="status">{canUpdate(r) ? <select className={styles.badge} data-status={state(r)} aria-label={`Status for ${r.event.title} on ${day(r)}`} value={state(r)} disabled={saving===`${r.event.id}/${day(r)}`} onChange={e=>updateStatus(r,e.target.value)}>{statuses.map(s=><option key={s}>{s}</option>)}</select> : badge(r)}{completionLabel(r)}</td><td data-column="remark"><button className={styles.remark} title={preview(r)?.text||'No updates yet'} onClick={()=>setView(r)}>
 {preview(r)&&<span className={styles.updateAuthor}>{authorDetail(r)}<time>{updateTime(r)}</time></span>}
 <span>{preview(r)?.text||'No updates yet'}</span>
 {unread(r).length>0&&<strong className={styles.unreadBadge}><MessageSquare size={13}/>{unread(r).length===1?'New update':unread(r).length+' new updates'}</strong>}

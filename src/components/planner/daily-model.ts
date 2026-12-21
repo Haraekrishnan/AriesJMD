@@ -1,4 +1,4 @@
-import { format } from 'date-fns';
+import { statusChanges } from './completion';
 import type { Comment, PlannerEvent, DailyPlannerComment } from '@/lib/types';
 export const frequencies = {
   once:'Once', daily:'Daily', 'daily-except-sundays':'Daily (Except Sundays)',
@@ -40,8 +40,9 @@ export function dayChanges(row:DayRow,uid:string,action:'update'|'review'|'reque
   }
   if(status!==row.status){
     if(!own||!statuses.includes(status))throw Error('Only the assignee can change status.');
-    changes['plannerEvents/'+event.id+'/instanceStatuses/'+day]=status;
-    changes['plannerEvents/'+event.id+'/completionDates/'+day]=status==='Completed'?format(new Date(now),'yyyy-MM-dd'):null;
+    for (const [field,value] of Object.entries(statusChanges(day,status,uid,now,nextId()))) {
+      changes['plannerEvents/'+event.id+'/'+field]=value;
+    }
   }
   const text=[status!==row.status?'Status changed to '+status+'.':'',note.trim(),action==='request'?'Please share your progress and expected completion date.':''].filter(Boolean).join('\n');
   if(!text||text.length>4500)throw Error('Enter a progress update or change the status.');

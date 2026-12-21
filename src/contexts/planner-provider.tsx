@@ -290,7 +290,13 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
             (original.creatorId!==user.id&&user.role!=='Admin'))throw Error('Task unavailable.');
         if(event.userId!==original.userId&&!plannerVisibleUsers(user,users).some(u=>u.id===event.userId))throw Error('Assignee unavailable.');
         const {title,description,time,category,equipmentRef,location,date,frequency,userId}=event;
-        await update(target,JSON.parse(JSON.stringify({title,description,time,category,equipmentRef,location,date,frequency,userId})));
+        const fields = JSON.parse(JSON.stringify({title,description,time,category,equipmentRef,location,date,frequency,userId}));
+        const changed = Object.keys(fields).filter(k=>fields[k]!==original[k as keyof PlannerEvent]);
+        if (!changed.length) return;
+        await update(target, {
+            ...fields,
+            ['editHistory/'+push(target).key]: {by:user.id,at:new Date().toISOString(),fields:changed}
+        });
     },[user,users]);
     
     const deletePlannerEvent = useCallback(async (eventId: string, day: string) => {

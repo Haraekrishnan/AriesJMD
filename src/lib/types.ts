@@ -87,6 +87,9 @@ export type PlannerEvent = {
   category?: string;
   equipmentRef?: string;
   location?: string;
+  completionTimes?: Record<string,string>;
+  statusHistory?: Record<string,Record<string,{status:string;by:string;at:string}>>;
+  editHistory?: Record<string,{by:string;at:string;fields:string[]}>;
   completionDates?: Record<string,string>;
   instanceStatuses?: Record<string, 'Not Started' | 'In Progress' | 'Pending' | 'Completed' | 'Not Applicable'>;
   removedOccurrences?: Record<string, { removedBy: string; removedAt: string }>;

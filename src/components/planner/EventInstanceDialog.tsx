@@ -9,6 +9,7 @@ import type { PlannerEvent } from '@/lib/types';
 import { ref, update } from 'firebase/database';
 import { rtdb } from '@/lib/rtdb';
 import { useToast } from '@/hooks/use-toast';
+import { istParts } from './completion';
 import styles from './task-history.module.css';
 
 interface EventInstanceDialogProps {
@@ -38,6 +39,10 @@ export default function EventInstanceDialog({
   const [markingRead, setMarkingRead] = useState(false);
 
   const dayStr = format(date, 'yyyy-MM-dd');
+  const activity = [
+    ...Object.values(event.statusHistory?.[dayStr]||{}).map(a=>({...a,label:a.status})),
+    ...Object.values(event.editHistory||{}).map(a=>({...a,label:'Edited task · '+a.fields.join(', ')}))
+  ].sort((a,b)=>b.at.localeCompare(a.at));
   const dayCommentId = `${dayStr}_${plannerUserId}`;
   
   const comments = useMemo(() => {
@@ -95,6 +100,13 @@ export default function EventInstanceDialog({
             <div><dt>Assigned to</dt><dd><User size={18}/>{assignee?.name||'Former user'}</dd></div>
             <div><dt>Category</dt><dd><Folder size={18}/><span className={styles.category}>{event.category||'General'}</span></dd></div>
           </dl>
+          {activity.length>0&&<details className="my-2 text-sm">
+            <summary className="cursor-pointer font-semibold">Status and edit history ({activity.length})</summary>
+            {activity.map((a,i)=>{
+              const stamp=istParts(a.at);
+              return <div className="border-b py-2" key={i}>{stamp.date} {stamp.time} IST · {users.find(u=>u.id===a.by)?.name||'Former user'} · {a.label}</div>;
+            })}
+          </details>}
           <h3>Planning description</h3><p className={styles.description}>{event.description||'No description provided for this event.'}</p>
         </section>
         <section className={styles.register} aria-label="Update register">

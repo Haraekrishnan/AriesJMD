@@ -13,3 +13,29 @@
 @media(max-width:900px){.workspace{grid-template-columns:1fr}.calendarRail{display:grid;grid-template-columns:minmax(235px,1fr) minmax(220px,1fr);column-gap:24px}.calendarRail>h2,.monthNav,.calendar{grid-column:1}.agenda{grid-column:2;grid-row:1/5;border-top:0;border-left:1px solid #dce5ef;padding:4px 0 0 20px}.calendarKey{grid-column:1;margin-top:0}.monthNav{margin-top:12px}.metrics>button>svg{width:36px;height:36px;padding:8px}.metrics>button>span>span{font-size:12px}}
 @media(max-width:600px){.page{gap:14px}.page>div:first-child h1{font-size:25px}.page>div:first-child>div:last-child{width:100%;gap:10px}.page>div:first-child button{min-height:44px}.planner{gap:12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metrics>button{min-height:86px;padding:14px 10px}.metrics strong{font-size:25px}.workspace{gap:12px}.calendarRail{display:block;padding:16px}.calendarRail h2,.registerTop h2{font-size:20px}.calendar{margin-bottom:16px}.calendar button{height:42px}.calendar button b{width:36px;height:36px}.monthNav label{font-size:15px}.agenda{border-left:0;border-top:1px solid #dce5ef;padding:16px 0 0}.agendaList{max-height:140px}.agendaList>button{min-height:40px}.calendarKey{margin-top:10px}.registerTop{padding:14px}.registerTop>div{width:100%;gap:8px}.registerTop button{min-height:42px}.viewSwitch{width:100%}.viewSwitch button{flex:1}.updateNotice{margin:0 12px 8px;gap:8px;flex-wrap:wrap}.updateNotice strong{font-size:12px}.updateNotice button{margin-left:auto;min-height:30px;font-size:12px}.tabs button{padding:12px 8px;min-height:44px}.filters{padding:12px;gap:8px}.filters>select:first-child{max-width:none;width:100%}.searchField{flex-basis:100%;min-height:44px}.filters select,.filters>button{min-height:44px;flex:1;min-width:0}.searchField input{font-size:16px;height:42px}.extraFilters input,.extraFilters select{min-width:0;max-width:100%;min-height:44px}.extraFilters label{width:calc(50% - 5px)}.extraFilters>button{min-height:44px}.listHint{padding:0 12px 12px}.tableScroll{overflow:visible;padding:0 12px}.tableScroll table,.tableScroll tbody{display:block;width:100%;min-width:0}.tableScroll thead{display:none}.tableScroll tbody>tr{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:1px solid #d8e2ee;border-radius:6px;padding:14px;margin-bottom:12px;position:relative}.tableScroll tbody>tr>td{display:block;min-width:0!important;width:auto!important;border:0;padding:0;background:transparent!important}.tableScroll tbody>tr>td:first-child{position:absolute;right:12px;top:14px}.tableScroll td[data-column=task]{grid-column:1/-1;padding-right:28px}.tableScroll td[data-column=owner]{grid-column:1;grid-row:3}.tableScroll td[data-column=due]{grid-column:1;grid-row:2}.tableScroll td[data-column=status]{grid-column:2;grid-row:3;text-align:right}.tableScroll td[data-column=remark]{grid-column:1/-1;background:#f1f6fc!important;border-radius:4px;padding:10px}.tableScroll td[data-column=actions]{grid-column:1/-1}.tableScroll tr[data-unread=true]{border-left:3px solid #0862f7}.taskTitle{font-size:14px!important}.remarkLinks button{min-height:36px;font-size:13px}.controls button{height:40px;width:40px}.tableScroll tr.inlineRemarkRow,.tableScroll tr:has(td[colspan]){display:block}.tableScroll tr>td[colspan]:first-child{position:static;width:100%!important}.inlineRemark{position:static;width:100%;padding:12px}.inlineRemark textarea{font-size:16px}.inlineRemarkFooter{flex-wrap:wrap}.inlineRemarkFooter small{flex-basis:100%}.inlineRemarkFooter button{min-height:44px}.pagination{padding:12px;gap:10px}.pagination button{min-height:38px;min-width:30px}}
 :global(.dark) .planner,:global(.dark) .page{color:#e2e8f0}:global(.dark) .panel,:global(.dark) .calendarRail,:global(.dark) .metrics>button{background:#17243a;border-color:#35445b}:global(.dark) .taskTitle,:global(.dark) .calendar button,:global(.dark) .updateAuthor{color:#e2e8f0}:global(.dark) .tableScroll th,:global(.dark) .calendarKey,:global(.dark) .extraFilters{background:#223148;color:#cbd5e1}:global(.dark) .tableScroll tr[data-unread=true]>td{background:#1c3556}:global(.dark) .remark{color:#cbd5e1}
+
+/* Full-width register with an optional agenda. */
+.workspace[data-agenda=false]{grid-template-columns:minmax(0,1fr)}
+.dateBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dateBar .monthNav{margin:0;gap:6px}
+.dateBar>button{border:1px solid #cbd9ed;border-radius:5px;padding:6px 10px;font-weight:600;font-size:13px}
+.planner .metrics>button{padding:8px 12px;min-height:52px;gap:9px}
+.planner .metrics strong{font-size:19px}
+.planner .metrics>button>svg{width:32px;height:32px;padding:6px}
+.planner .metrics>button>span{gap:2px}
+.tableScroll .completedAt{display:block;font-weight:600;font-size:12px;line-height:1.4;color:#15803d;margin-top:5px}
+.completedAt[data-late=true] strong{display:block;color:#b45309}
+.tableScroll .badge[data-status=Pending]{color:#92400e;background:#fef3c7}
+.tableScroll .badge[data-status="Not Started"]{color:#334155;background:#e2e8f0}
+:global(.dark) .completedAt{color:#86efac}
+:global(.dark) .completedAt[data-late=true] strong{color:#fcd34d}
+@media(min-width:800px){
+ .planner .metrics>button>span{display:flex;align-items:center;gap:10px}
+ .tableScroll td[data-column=status]{min-width:143px}
+ .tableScroll th{background:#e8f1ff;color:#19365b;font-size:13px}
+}
+@media(max-width:600px){
+ .viewSwitch button{padding:5px;font-size:12px}
+ .viewSwitch button svg{display:none}
+ .planner .metrics>button>svg{display:none}
+}

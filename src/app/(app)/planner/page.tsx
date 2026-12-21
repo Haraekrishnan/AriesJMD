@@ -50,7 +50,7 @@ export default function PlannerPage() {
         >
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Planner</h1>
+                    <h1 className="text-3xl font-bold tracking-tight">Project planning</h1>
                     <p className="text-muted-foreground font-medium">Plan work, track progress and stay updated.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
@@ -79,6 +79,7 @@ export default function PlannerPage() {
             </div>
             
             <PlannerDashboard 
+              reviewTeam={visibleUserIds.length>1?()=>handleUserChange(ALL_PLANNERS):undefined}
               selectedUserId={safeSelectedUserId==='mine'?user.id:safeSelectedUserId}
               visibleUserIds={safeSelectedUserId==='mine'?mineIds:visibleUserIds} 
               selectedDate={selectedDate} 
