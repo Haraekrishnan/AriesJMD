@@ -2,7 +2,7 @@
 'use client';
 
 import React, { createContext, useContext, ReactNode, useState, useEffect, useCallback, Dispatch, SetStateAction, useMemo, useRef } from 'react';
-import { User, RoleDefinition, Permission, ALL_PERMISSIONS, PasswordResetRequest, UnlockRequest, Feedback, FeedbackStatus, DailyPlannerComment, PlannerEvent, Role, NotificationSettings } from '@/lib/types';
+import { type DecorationTheme, User, RoleDefinition, Permission, ALL_PERMISSIONS, PasswordResetRequest, UnlockRequest, Feedback, FeedbackStatus, DailyPlannerComment, PlannerEvent, Role, NotificationSettings } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { rtdb } from '@/lib/rtdb';
 import { ref, onValue, get, query, orderByChild, equalTo, update, push, set, remove } from 'firebase/database';
@@ -27,7 +27,7 @@ type AuthContextType = {
   can: PermissionsObject;
   appName: string;
   appLogo: string | null;
-  activeTheme: 'none' | 'christmas' | 'diwali' | 'new-year';
+  activeTheme: DecorationTheme;
   plannerNotificationCount: number;
 
   login: (email: string, pass: string) => Promise<{ success: boolean; user?: User }>;
@@ -47,7 +47,7 @@ type AuthContextType = {
   updateRole: (role: RoleDefinition) => void;
   deleteRole: (roleId: string) => void;
   updateBranding: (name: string, logo: string | null) => void;
-  updateActiveTheme: (theme: 'none' | 'christmas' | 'diwali' | 'new-year') => void;
+  updateActiveTheme: (theme: DecorationTheme) => Promise<void>;
   addActivityLog: (userId: string, action: string, details?: string) => void;
   getVisibleUsers: () => User[];
   getAssignableUsers: () => User[];
@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [unlockRequestsById, setUnlockRequestsById] = useState<Record<string, UnlockRequest>>({});
   const [appName, setAppName] = useState('Aries Marine');
   const [appLogo, setAppLogo] = useState<string | null>(null);
-  const [activeTheme, setActiveTheme] = useState<'none' | 'christmas' | 'diwali' | 'new-year'>('none');
+  const [activeTheme, setActiveTheme] = useState<DecorationTheme>('none');
   const [plannerEventsById, setPlannerEventsById] = useState<Record<string, PlannerEvent>>({});
   const [dailyPlannerCommentsById, setDailyPlannerCommentsById] = useState<Record<string, DailyPlannerComment>>({});
 
@@ -401,8 +401,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     addActivityLog(user.id, 'Branding Updated', `App name changed to "${name}"`);
   }, [user, addActivityLog, toast]);
 
-  const updateActiveTheme = useCallback((theme: 'none' | 'christmas' | 'diwali' | 'new-year') => {
-    set(ref(rtdb, 'decorations/activeTheme'), theme);
+  const updateActiveTheme = useCallback((theme: DecorationTheme) => {
+    return set(ref(rtdb, 'decorations/activeTheme'), theme);
   }, []);
 
   const getSubordinateChain = useCallback((userId: string, allUsers: User[]): Set<string> => {

@@ -66,7 +66,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`${pathname.startsWith('/ehs') ? '' : 'main-portal'} flex w-full bg-background ${pathname === '/account' ? 'h-dvh min-h-0 overflow-hidden' : 'min-h-screen'}`}>
-      <DecorationProvider />
+
       <AppSidebar />
       <div className={`flex min-h-0 min-w-0 w-full flex-col md:pl-64 ${pathname === '/account' ? 'h-full' : 'h-screen'}`}>
         <Header />
@@ -76,6 +76,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <main data-workspace={pathname.split('/')[1]} className={`${pathname.startsWith('/ehs') ? '' : 'portal-content'} min-h-0 flex-1 overflow-y-auto overflow-x-hidden`}>
           <div className="min-w-0">{children}</div>
         </main>
+        <DecorationProvider />
       </div>
     </div>
   );

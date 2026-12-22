@@ -990,7 +990,7 @@ export type Feedback = {
   comments?: { [key: string]: Comment };
 };
 
-export type DecorationTheme = 'none' | 'christmas' | 'diwali' | 'new-year';
+export type DecorationTheme = 'none' | 'christmas' | 'diwali' | 'new-year' | 'onam';
 
 export type JobRecord = {
   records: {

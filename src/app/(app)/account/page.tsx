@@ -51,6 +51,7 @@ export default function AccountPage() {
 
   const [newAppName, setNewAppName] = useState(appName);
   const [newAppLogo, setNewAppLogo] = useState<string | null>(appLogo);
+  const [savingTheme, setSavingTheme] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<DecorationTheme>(activeTheme || 'none');
   
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
@@ -236,9 +237,17 @@ export default function AccountPage() {
     }
   }
 
-  const handleThemeSave = () => {
-    updateActiveTheme(selectedTheme);
-    toast({ title: 'Decorations Updated', description: 'The theme has been applied across the app.' });
+
+  const handleThemeSave = async () => {
+    setSavingTheme(true);
+    try {
+      await updateActiveTheme(selectedTheme);
+      toast({ title: 'Decorations updated', description: 'The theme has been applied across the app.' });
+    } catch {
+      toast({ variant:'destructive', title:'Could not save theme. Please try again.' });
+    } finally {
+      setSavingTheme(false);
+    }
   };
 
   return (
@@ -378,7 +387,7 @@ export default function AccountPage() {
                 <CardDescription>Activate a global theme for special occasions.</CardDescription>
             </CardHeader>
             <CardContent className="flex items-center gap-4">
-                <Select value={selectedTheme} onValueChange={(value) => setSelectedTheme(value as DecorationTheme)}>
+                <Select disabled={savingTheme} value={selectedTheme} onValueChange={(value) => setSelectedTheme(value as DecorationTheme)}>
                     <SelectTrigger className="w-[280px]">
                         <SelectValue placeholder="Select a theme..." />
                     </SelectTrigger>
@@ -387,11 +396,12 @@ export default function AccountPage() {
                         <SelectItem value="christmas">Christmas</SelectItem>
                         <SelectItem value="diwali">Diwali</SelectItem>
                         <SelectItem value="new-year">New Year</SelectItem>
+                        <SelectItem value="onam">Onam</SelectItem>
                     </SelectContent>
                 </Select>
             </CardContent>
              <CardFooter>
-                <Button onClick={handleThemeSave}>Save Theme</Button>
+                <Button disabled={savingTheme} onClick={handleThemeSave}>{savingTheme?'Saving…':'Save Theme'}</Button>
             </CardFooter>
         </Card>
        )}
