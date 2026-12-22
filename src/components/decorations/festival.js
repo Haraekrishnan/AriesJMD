@@ -1,5 +1,6 @@
 // The scene uses the same coordinates as the approved 1736 x 906 preview.
-export function mountFestival(canvas, mode, header = false) {
+/** @param {HTMLCanvasElement | null} [overlay] */
+export function mountFestival(canvas, mode, header = false, overlay = null) {
   const c = canvas.getContext("2d");
   if (!c) return () => {};
   const pi = Math.PI,
@@ -274,81 +275,6 @@ export function mountFestival(canvas, mode, header = false) {
       star(0, 34, 0.48);
     });
   }
-  function garland() {
-    const colors = [
-      ["#b22236", "#19634f", "#d9a339"],
-      ["#f36a14", "#ac1749", "#ffa300"],
-      ["#123970", "#cf8d1b", "#398eaa"],
-      ["#ed8214", "#145933", "#ffbb00"],
-    ][mode];
-    for (let j = 0; j < 4; j++) {
-      const start = 655 + j * 192;
-      for (let i = 0; i <= 32; i++) {
-        let x = start + 6 * i,
-          y = 58 + sin((pi * i) / 32) * (j === 1 || j === 2 ? 19 : 29),
-          col = colors[(i + j) % 3];
-        if (mode === 0) {
-          oval(x, y, 9, 3.8, 0.55 * sin(i * 2), "#205c44");
-          oval(x, y - 3, 7, 2, -0.7, "#408663");
-          if (i % 4 === 0) {
-            dot(x, y + 1, 3.5, col);
-            star(x, y + 1, 0.7 + 0.4 * sin(t * 3 + i + j));
-          }
-        } else if (mode === 2) {
-          dot(x, y, 1.6, "#b78123");
-          dot(x, y + sin((i * pi) / 32) * 7, 1, "#eaba46");
-          if (i % 6 === 0) star(x, y, 0.8 + 0.5 * sin(t * 3 + i));
-        } else {
-          if (i % 4 === 0)
-            at(x, y, 1, 0.22 * sin(t * 1.7 + j + i), () => {
-              path(
-                "M0 0Q-8 10 2 22Q10 7 0 0",
-                mode === 3 ? "#337733" : "#85414a",
-              );
-              line(0, 2, 2, 18, "#dcba55", 0.9);
-            });
-          flower(x, y, 0.85, i % 5 ? "#f17011" : "#bc2146");
-        }
-      }
-      if (mode === 0) bauble(start + 96, 84, 1, colors[j % 3]);
-      if (mode === 2)
-        at(start + 96, 86, 1, 0.22 * sin(t + j), () => {
-          line(0, 0, 0, 20, "#cb9135", 1);
-          path(
-            "M0 8L4 19L16 20L6 27L10 39L0 32L-10 39L-6 27L-16 20L-4 19Z",
-            "#dca638",
-          );
-          star(0, 24, 1.1);
-        });
-      if (mode === 1)
-        at(start + 96, 84, 0.8, 0.14 * sin(1.8 * t + j), () => {
-          line(0, 0, 0, 15, "#985a18", 2);
-          path("M0 10L21 29L12 45H-12L-21 29Z", colors[j % 2]);
-          path("M0 10L10 29L5 45H-5L-10 29Z", "#ffce43");
-          line(-20, 29, 20, 29, "#ffc85d", 2);
-          glow(0, 32, 27, "#ffca44", 0.75);
-          for (let z = -3; z <= 3; z++)
-            line(
-              z * 4,
-              45,
-              z * 4 + 3 * sin(t * 3 + z),
-              65 - 3 * Math.abs(z),
-              "#cf5616",
-              2,
-            );
-        });
-      if (mode === 3)
-        for (let h = -1; h <= 1; h++) {
-          for (let z = 0; z < 6 - Math.abs(h) * 2; z++)
-            flower(
-              start + 96 + h * 16 + 2 * sin(2 * t + j),
-              82 + z * 7,
-              0.7,
-              z % 2 ? "#fff6bb" : "#fb5414",
-            );
-        }
-    }
-  }
   function grand() {
     const colors = ["#123970", "#cf8d1b", "#398eaa"];
     if (mode === 0) {
@@ -516,6 +442,377 @@ export function mountFestival(canvas, mode, header = false) {
   let last = 0,
     frame = 0,
     disposed = false;
+
+  function drawLayer(canvas, sky) {
+    const palette = [
+      ["#ff473b", "#ffb620", "#55e1c8", "#42baff", "#ff629d"],
+      ["#ff7c1d", "#ffce44", "#f74277"],
+      ["#eeb139", "#8fd6ff", "#ffda83"],
+      ["#ff8a12", "#ffcf27", "#ec4f35"],
+    ][mode];
+    const { PI } = Math,
+      c = canvas.getContext("2d"),
+      w = canvas.clientWidth,
+      h = canvas.clientHeight,
+      small = w < 580;
+    if (!c || !w || !h) return;
+    c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    c.clearRect(0, 0, w, h);
+    function dot(x, y, r, col) {
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(x, y, r, 0, 2 * PI);
+      c.fill();
+    }
+    function glow(x, y, r, col, f) {
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, col);
+      g.addColorStop(1, col + "00");
+      c.save();
+      c.globalAlpha *= f;
+      dot(x, y, r, g);
+      c.restore();
+    }
+    function line(x, y, X, Y, col, l = 1) {
+      c.strokeStyle = col;
+      c.lineWidth = l;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(X, Y);
+      c.stroke();
+    }
+    function star(x, y, r, col) {
+      c.fillStyle = col;
+      c.beginPath();
+      for (let j = 0; j < 8; j++) {
+        let q = (j * PI) / 4,
+          b = j % 2 ? 0.23 * r : r;
+        c.lineTo(x + cos(q) * b, y + sin(q) * b);
+      }
+      c.fill();
+    }
+    function item(x, y, i, r, kind = mode) {
+      const col = palette[i % palette.length],
+        power = 0.12 + 0.88 * (0.5 + 0.5 * cos(t * 2.55 - i * 0.93)) ** 1.6;
+      c.save();
+      c.translate(x, y);
+      c.scale(r, r);
+      glow(0, 0, 5, col, 0.14 + 0.73 * power);
+      if (kind === 0) {
+        c.rotate(0.16 * sin(i + t));
+        c.fillStyle = "#283f36";
+        c.fillRect(-0.55, -1.55, 1.1, 1.1);
+        dot(0, 0, 1.04, col);
+        dot(0, -0.08, 0.32 + power * 0.48, "#fffbd5");
+        dot(-0.33, -0.39, 0.19, "white");
+      } else if (kind === 1) {
+        c.rotate(0.1 * sin(t + i));
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(0, -1.6);
+        c.lineTo(1.25, -0.25);
+        c.lineTo(0.74, 1.05);
+        c.lineTo(-0.74, 1.05);
+        c.lineTo(-1.25, -0.25);
+        c.fill();
+        line(-1.24, -0.25, 1.24, -0.25, "#fff2a7", 0.17);
+        line(0, -1.35, 0, 1, "#fff0a4", 0.3);
+        for (let k = -1; k <= 1; k++)
+          line(k * 0.6, 1, k * 0.6 + 0.15 * sin(t * 3), 2.1, col, 0.15);
+        dot(0, 0, 0.35 + power * 0.24, "#fffbcf");
+      } else if (kind === 2) {
+        star(0, 0, 1.2 + power, col);
+        star(0, 0, 0.5 + power * 0.48, "white");
+      } else {
+        c.rotate(t * 0.3 + i);
+        for (let j = 0; j < 10; j++) {
+          c.rotate(PI / 5);
+          dot(0, 0.74, 0.49, j % 2 ? col : "#ffc12b");
+        }
+        dot(0, 0, 0.53, "#ac3021");
+        dot(0, 0, 0.28, "#ffed8d");
+      }
+      c.restore();
+    }
+    if (sky) {
+      function lantern(x, y, r, seed) {
+        const a = 0.07 * sin(t * 1.55 + seed),
+          shine = 0.76 + 0.22 * sin(t * 2.1 + seed);
+        line(x, 0, x + r * sin(a), y - r * 0.75, "#f1ce86", 1);
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+        glow(0, 0, r * 1.85, "#ffba36", shine * 0.59);
+        const pts = Array.from({ length: 10 }, (_, j) => {
+          let b = (j * PI) / 5 - PI / 2,
+            l = j % 2 ? r * 0.423 : r;
+          return [cos(b) * l, sin(b) * l];
+        });
+        for (let j = 0; j < 10; j++) {
+          let p = pts[j],
+            q = pts[(j + 1) % 10];
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo(...p);
+          c.lineTo(...q);
+          c.closePath();
+          const grad = c.createRadialGradient(0, 0, 0, 0, 0, r);
+          grad.addColorStop(0, "#fffef0");
+          grad.addColorStop(0.38, j % 2 ? "#ffb324" : "#fff6a8");
+          grad.addColorStop(1, j % 2 ? "#db4b12" : "#ffc34a");
+          c.fillStyle = grad;
+          c.fill();
+          line(...p, ...q, "#fff2ad", 0.75);
+          if (j % 2 === 0)
+            for (let k = 1; k < 4; k++)
+              dot(
+                p[0] * (0.2 + 0.15 * k),
+                p[1] * (0.2 + 0.15 * k),
+                r * 0.032,
+                "#fffde7",
+              );
+        }
+        glow(0, 0, 0.55 * r, "#fffcda", shine);
+        c.restore();
+      }
+      const size = small ? 0.76 : 1;
+      const gap =
+        canvas.previousElementSibling.getBoundingClientRect().width / 2 +
+        (small ? 26 : 38);
+      function leaf(x, y, l, b, a, col) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.quadraticCurveTo(l * 0.45, -b, l, 0);
+        c.quadraticCurveTo(l * 0.48, b, 0, 0);
+        c.fill();
+        c.restore();
+      }
+      for (let k = 0; k < 2; k++) {
+        c.save();
+        c.translate(w / 2 + (k ? gap : -gap), h / 2);
+        c.scale((k ? 1 : -1) * size, size);
+        if (mode === 0) {
+          for (let i = 0; i < (small ? 1 : 3); i++) {
+            let x = 9 + i * 27,
+              y = 7 - 5 * i;
+            line(x, y, x + 34, y - 6, "#355c44", 1.7);
+            for (let j = 0; j < 14; j++)
+              for (let sign of [-1, 1])
+                leaf(
+                  x + j * 2,
+                  y - j * 0.36,
+                  12 + (j % 5),
+                  2.7,
+                  sign * (0.36 + (j % 3) * 0.2),
+                  ["#0b573e", "#358451", "#154936"][j % 3],
+                );
+            for (let j = 0; j < 3; j++) {
+              dot(x + 10 + j * 4, y + 1 + (j % 2) * 5, 3, "#ba1c32");
+              dot(x + 9 + j * 4, y + (j % 2) * 5, 0.9, "#fff5dc");
+            }
+          }
+          if (!small)
+            for (let j = 0; j < 5; j++)
+              item(20 + j * 17, 13 - j * 2 + sin(j) * 2, j + 2 * k, 2.6);
+          lantern(0, 1, 21, k);
+        } else if (mode === 1) {
+          for (let j = 0; j < 12; j++) {
+            const a = (j * PI) / 6 + t * 0.055;
+            leaf(0, 1, 22, 7, a, j % 2 ? "#ffd993" : "#edab68");
+          }
+          for (let j = 0; j < 8; j++) {
+            let a = (j * PI) / 4;
+            dot(24 * cos(a), 24 * sin(a) + 1, 1.5, "#da993f");
+          }
+          glow(0, -6, 20, "#ffb300", 0.7);
+          c.fillStyle = "#a82c56";
+          c.beginPath();
+          c.arc(0, 3, 14, 0, PI);
+          c.fill();
+          line(-14, 3, 14, 3, "#fcac17", 3);
+          for (let j = -2; j <= 2; j++) dot(j * 4, 11 - j * j, 1.45, "#ffcf62");
+          leaf(
+            0,
+            2,
+            20 + 1.7 * sin(6 * t),
+            11,
+            -PI / 2 + 0.09 * sin(t * 4),
+            "#ed6712",
+          );
+          leaf(0, 2, 12, 6, -PI / 2, "#fff5af");
+          if (!small)
+            for (let j = 0; j < 3; j++)
+              item(43 + j * 19, -9 + (j % 2) * 16, j, 3.9, 2);
+        } else if (mode === 2) {
+          const p = (t * 0.34 + 0.27 + k * 0.17) % 1;
+          for (let j = 0; j < 24; j++) {
+            let a = (j * PI) / 12,
+              r = (j % 3 === 0 ? 30 : 21) * (0.71 + 0.28 * sin(PI * p));
+            const col = j % 2 ? "#247c9a" : "#bf7d1c";
+            line(
+              7 * cos(a),
+              7 * sin(a),
+              r * 0.8 * cos(a),
+              r * 0.8 * sin(a),
+              col,
+              1.3,
+            );
+            dot(r * cos(a), r * sin(a), 1.4, col);
+          }
+          star(0, 0, 7, "#dc9e29");
+          if (!small)
+            for (let j = 0; j < 4; j++)
+              star(
+                41 + j * 12,
+                10 * sin(j * 5),
+                4 + 2 * sin(t * 2 + j),
+                j % 2 ? "#bd8922" : "#1c517b",
+              );
+        } else {
+          for (let j = -1; j <= 1; j++)
+            leaf(
+              6,
+              0,
+              small ? 28 : 60,
+              12,
+              j * 0.42 + 0.05 * sin(t + j),
+              j ? "#5c9126" : "#24704b",
+            );
+          for (let j = 0; j < 12; j++) {
+            let a = (j * PI) / 6 + t * 0.09;
+            leaf(0, 0, 23, 9, a, j % 2 ? "#e44917" : "#ff9700");
+          }
+          for (let j = 0; j < 12; j++)
+            leaf(0, 0, 15, 7, (j * PI) / 6 - t * 0.09, "#ffda3d");
+          dot(0, 0, 8, "#b92947");
+          dot(0, 0, 4, "#fff5b1");
+          if (!small)
+            for (let j = 0; j < 4; j++)
+              item(30 + j * 12, 9 * sin(j), j, 4.6, 3);
+        }
+        c.restore();
+      }
+      let a = c.createLinearGradient(0, 0, w, 0);
+      a.addColorStop(0, "#dbab4833");
+      a.addColorStop(0.5, "#c4973a");
+      a.addColorStop(1, "#dbab4833");
+      line(0, h - 1, w, h - 1, a, 1.5);
+    } else {
+      const start = 0,
+        side = small ? 7 : 12,
+        end = h;
+      for (let k = 0; k < 2; k++) {
+        let x = k ? w - side : side;
+        const count = Math.max(
+          4,
+          Math.round((end - start) / (small ? 84 : 76)),
+        );
+        const fade = c.createLinearGradient(0, start, 0, end);
+        fade.addColorStop(0, "#b98a62aa");
+        fade.addColorStop(0.5, "#b98a6230");
+        fade.addColorStop(1, "#b98a6288");
+        line(x, start, x, end, fade, 0.9);
+        for (let j = 0; j < count; j++) {
+          let y = start + ((j + 0.45) * (end - start)) / count;
+          c.globalAlpha = 0.78;
+          item(x, y, j + 3 * k, small ? 2.7 : 3.45);
+          c.globalAlpha = 1;
+        }
+      }
+      const height = end - start,
+        area = w * height;
+      const amount = Math.round(
+        Math.min(85, Math.max(16, area / 12500)) *
+          [1, 0.76, 0.7, 0.65][mode] *
+          1,
+      );
+      c.save();
+      c.beginPath();
+      c.rect(13, start, w - 26, height);
+      c.clip();
+      const rand = (n) => {
+        let a = sin(n * 131.7 + 8.93) * 43758;
+        return a - Math.floor(a);
+      };
+      for (let i = 0; i < amount; i++) {
+        const v = rand(i + 5),
+          u = rand(i + 107),
+          z = rand(i + 304),
+          phase = 6.283 * u;
+        let p =
+          (rand(i + 80) + (t * (0.62 + v * 0.62)) / [16, 10, 6, 14][mode]) % 1;
+        let x =
+          22 +
+          ((i * 0.61803399 + 0.066) % 1) * (w - 44) +
+          sin(t * (0.45 + v * 0.47) + phase) * (small ? 11 : 23) +
+          8 * cos(phase + t * 0.85);
+        let y = start + height * (mode === 1 ? 1 - p : p);
+        const fade = Math.min(1, p * 10, (1 - p) * 10);
+        const r = (small ? 0.88 : 1) * (0.65 + 0.53 * z);
+        c.save();
+        c.translate(x, y);
+        c.scale(r, r);
+        if (mode === 0) {
+          c.globalAlpha = fade * (0.38 + 0.32 * v);
+          c.rotate(phase + t * (u - 0.5) * 0.9);
+          if (i % 3 === 0) {
+            glow(0, 0, 6, "#76b7e8", 0.45);
+            dot(0, 0, 2.4, "#a6d2f1");
+            dot(0, 0, 1.65, "white");
+          } else {
+            c.lineCap = "round";
+            glow(0, 0, 9, "#9cd8ff", 0.28);
+            for (let a = 0; a < 6; a++) {
+              c.rotate(PI / 3);
+              line(0, 0, 0, 6.3, "#73b2df", 1.35);
+              line(-2, 4.7, 0, 3, "#73b2df", 1);
+              line(2, 4.7, 0, 3, "#73b2df", 1);
+              line(0, 0, 0, 5.9, "#f5fcff", 0.58);
+            }
+            dot(0, 0, 1.5, "white");
+          }
+        } else if (mode === 3) {
+          c.globalAlpha = fade * (0.48 + 0.19 * u);
+          c.rotate(phase + t * (1.1 + v));
+          c.scale(0.55 + 0.45 * Math.abs(sin(t * 1.6 + phase)), 1);
+          c.fillStyle = ["#ed7427", "#f2ad0d", "#e75766", "#ed9820"][i % 4];
+          c.beginPath();
+          c.moveTo(-5, 3);
+          c.bezierCurveTo(-4, -3, 2, -6, 6, -3);
+          c.bezierCurveTo(5, 2, 1, 5, -5, 3);
+          c.fill();
+          line(-4, 3, 4, -2, "#fff0a1", 0.85);
+        } else if (mode === 2) {
+          const pulse = Math.pow(0.5 + 0.5 * sin(t * 2.1 + phase), 2);
+          c.globalAlpha = fade * (0.22 + 0.6 * pulse);
+          c.rotate(0.12 * sin(t + phase));
+          let col = i % 3 ? "#e9a128" : "#5396df";
+          glow(0, 0, 11, col, 0.32);
+          star(0, 0, 3.8 + 4 * pulse, col);
+          star(0, 0, 2.2, "#fffad4");
+          dot(5, -5, 1.12, col);
+        } else {
+          c.globalAlpha = fade * (0.48 + 0.29 * sin(phase + t * 2.4));
+          const col = i % 3 ? "#ff9027" : "#ef5a36";
+          glow(0, 0, 11, "#ffb32c", 0.46);
+          c.rotate(0.22 * cos(phase + t));
+          c.fillStyle = col;
+          c.beginPath();
+          c.ellipse(0, 0, 2, 3.5, 0, 0, 2 * PI);
+          c.fill();
+          dot(0, -0.5, 1.25, "#fffbd4");
+          dot(1, 6, 0.91, "#f4911d");
+          if (i % 3 === 0) dot(2.1, 9, 0.72, col);
+        }
+        c.restore();
+      }
+      c.restore();
+    }
+  }
   function render() {
     const w = canvas.width,
       h = canvas.height;
@@ -524,9 +821,7 @@ export function mountFestival(canvas, mode, header = false) {
     c.save();
     c.lineCap = "round";
     if (header) {
-      c.scale(w / 768, h / 90);
-      c.translate(-655, -54);
-      garland();
+      drawLayer(canvas, true);
     } else {
       // Preserve the corner artwork's proportions on both wide screens and phones.
       const sy = Math.min(w / 940, h / (mode === 2 ? 320 : 267)),
@@ -561,10 +856,17 @@ export function mountFestival(canvas, mode, header = false) {
       }
       [winter, diwali, newyear, onam][mode]();
       grand();
+      if (overlay) drawLayer(overlay, false);
     }
     c.restore();
   }
+  const workspace = overlay?.parentElement?.previousElementSibling;
   function resize() {
+    if (overlay && workspace) {
+      overlay.style.height = workspace.clientHeight + "px";
+      overlay.width = overlay.clientWidth;
+      overlay.height = workspace.clientHeight;
+    }
     const scale = Math.min(2, devicePixelRatio || 1);
     canvas.width = Math.round(canvas.clientWidth * scale);
     canvas.height = Math.round(canvas.clientHeight * scale);
@@ -590,6 +892,7 @@ export function mountFestival(canvas, mode, header = false) {
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  if (workspace) observer.observe(workspace);
   document.addEventListener("visibilitychange", sync);
   window.addEventListener("festival-motion", onPause);
   motion.addEventListener("change", sync);

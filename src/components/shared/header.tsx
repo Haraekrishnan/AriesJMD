@@ -91,7 +91,7 @@ export default function Header() {
         </Sheet>
         <div className="portal-location"><small>{area(pathname)}</small><h1>{getPageTitle()}</h1></div>
       </div>
-      <SeasonalGreeting />
+      <div className="hidden md:flex empty:!hidden flex-1 min-w-0 h-full"><SeasonalGreeting /></div>
       <div className="flex items-center gap-2">
         <button className="portal-search" aria-label="Find a page" onClick={()=>window.dispatchEvent(new Event('aries:find-page'))}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>

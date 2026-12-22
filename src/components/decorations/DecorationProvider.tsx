@@ -18,6 +18,7 @@ function Scene({ header = false }: { header?: boolean }) {
   useEffect(() => {
     setPaused(document.documentElement.dataset.festivalPaused === "true");
   }, []);
+  const overlay = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (mode < 0) return;
@@ -25,7 +26,7 @@ function Scene({ header = false }: { header?: boolean }) {
     let cleanup: (() => void) | undefined;
     import("./festival").then(({ mountFestival }) => {
       if (!stopped && canvas.current)
-        cleanup = mountFestival(canvas.current, mode, header);
+        cleanup = mountFestival(canvas.current, mode, header, overlay.current);
     });
     return () => {
       stopped = true;
@@ -40,6 +41,9 @@ function Scene({ header = false }: { header?: boolean }) {
       aria-hidden={header || undefined}
     >
       {header && <span>{greetings[mode]}</span>}
+      {!header && (
+        <canvas className={styles.overlay} ref={overlay} aria-hidden="true" />
+      )}
       <canvas ref={canvas} aria-hidden="true" />
       {!header && (
         <button

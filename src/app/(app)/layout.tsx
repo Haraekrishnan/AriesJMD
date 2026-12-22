@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AppSidebar } from '@/components/shared/app-sidebar';
 import Header from '@/components/shared/header';
 import BroadcastFeed from '@/components/announcements/BroadcastFeed';
-import { DecorationProvider } from '@/components/decorations/DecorationProvider';
+import { DecorationProvider, SeasonalGreeting } from '@/components/decorations/DecorationProvider';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -70,6 +70,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <AppSidebar />
       <div className={`flex min-h-0 min-w-0 w-full flex-col md:pl-64 ${pathname === '/account' ? 'h-full' : 'h-screen'}`}>
         <Header />
+        <div className="md:hidden empty:!hidden"><SeasonalGreeting /></div>
         <div className="portal-broadcast p-2 border-b">
           <BroadcastFeed />
         </div>
