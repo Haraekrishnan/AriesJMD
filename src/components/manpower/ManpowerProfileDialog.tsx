@@ -12,7 +12,8 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '../ui/label';
 import { ScrollArea } from '../ui/scroll-area';
-import type { ManpowerProfile, Trade, LeaveRecord, ManpowerDocument, DocumentStatus, Skill, MemoRecord, Role, PpeHistoryRecord, EpNumberRecord } from '@/lib/types';
+import { documentStatusOptions, displayDocumentStatus } from './document-progress';
+import type { ManpowerProfile, Trade, LeaveRecord, ManpowerDocument, Skill, MemoRecord, Role, PpeHistoryRecord, EpNumberRecord } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Trash2, Edit, PlusCircle, FileWarning, Shirt, AlertCircle, Info, Paperclip, ZoomIn, ZoomOut, Download, ChevronDown, ChevronRight, MessageSquare } from 'lucide-react';
 import { Separator } from '../ui/separator';
@@ -127,7 +128,7 @@ interface ManpowerProfileDialogProps {
 }
 
 const statusOptions: ManpowerProfile['status'][] = ['Working', 'On Leave', 'Resigned', 'Terminated', 'Left the Project'];
-const documentStatusOptions: DocumentStatus[] = ['Pending', 'Collected', 'Submitted', 'Received'];
+
 
 const DatePickerController = ({ name, control, disabled = false }: { name: any, control: any, disabled?: boolean }) => {
     return (
@@ -155,20 +156,15 @@ const getInitialDocs = (profileData?: ManpowerProfile) => {
     }
     
     const profileDocsMap = new Map((Array.isArray(profileData?.documents) ? profileData.documents : []).map(doc => [doc.name, doc]));
-    const optionalDocs = ['Pan Card', 'NDT Certificate', 'Trade Validation', 'Appointment Letter'];
     const initialDocs: ManpowerDocument[] = baseDocs.map(docName => {
       const saved = profileDocsMap.get(docName);
-      if (saved) {
-        // These older completed statuses now use the single Received option.
-        return optionalDocs.includes(docName) && ['Collected', 'Submitted'].includes(saved.status)
-          ? { ...saved, status: 'Received' as const } : saved;
-      }
+      if (saved) return { ...saved, status: displayDocumentStatus(saved.status) };
       const optionalByDefault = ['Pan Card', 'Trade Validation', 'Appointment Letter'].includes(docName) || (docName === 'NDT Certificate' && !!profileData);
       return { name: docName, status: optionalByDefault ? 'Not Applicable' : 'Pending', details: '' };
     });
     (Array.isArray(profileData?.documents) ? profileData.documents : []).forEach(doc => {
       if (!initialDocs.some(d => d.name === doc.name)) {
-        initialDocs.push(doc);
+        initialDocs.push({ ...doc, status: displayDocumentStatus(doc.status) });
       }
     });
     return initialDocs;
@@ -676,7 +672,7 @@ export default function ManpowerProfileDialog({ isOpen, setIsOpen, profile }: Ma
                                       <Select onValueChange={selectField.onChange} value={selectField.value}>
                                       <SelectTrigger><SelectValue /></SelectTrigger>
                                       <SelectContent>
-                                          {(['Pan Card', 'NDT Certificate', 'Trade Validation', 'Appointment Letter'].includes(field.name) ? ['Not Applicable', 'Pending', 'Received'] : documentStatusOptions).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                          {documentStatusOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                                       </SelectContent>
                                       </Select>
                                   )}

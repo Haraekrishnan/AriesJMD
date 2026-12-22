@@ -1,5 +1,6 @@
 
 'use client';
+import { displayDocumentStatus } from './document-progress';
 import type { ManpowerProfile } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { FileDown } from 'lucide-react';
@@ -46,7 +47,7 @@ export default function ManpowerReportDownloads({ profiles }: ManpowerReportDown
         };
 
         const docsData = (p.documents || []).reduce((acc, doc) => {
-            acc[`Doc: ${doc.name} (Status)`] = doc.status;
+            acc[`Doc: ${doc.name} (Status)`] = displayDocumentStatus(doc.status);
             acc[`Doc: ${doc.name} (Details)`] = doc.details || '';
             return acc;
         }, {} as {[key: string]: any});

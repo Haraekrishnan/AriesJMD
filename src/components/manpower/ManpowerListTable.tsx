@@ -1,7 +1,7 @@
 
 'use client';
 import layout from './manpower-table-layout.module.css';
-import { manpowerDocumentProgress } from './document-progress';
+import { displayDocumentStatus, manpowerDocumentProgress } from './document-progress';
 import { useMemo, useState, useEffect } from 'react';
 import ManpowerPagination from './ManpowerPagination';
 import type { ManpowerProfile, EpNumberRecord } from '@/lib/types';
@@ -122,7 +122,7 @@ export default function ManpowerListTable({ profiles, onEdit }: ManpowerListTabl
         const {collected, pending} = manpowerDocumentProgress(profile);
         return (
             <div>
-                {collected.length > 0 && <p><strong>Collected:</strong> {collected.join(', ')}</p>}
+                {collected.length > 0 && <p><strong>Received or submitted:</strong> {collected.join(', ')}</p>}
                 {pending.length > 0 && <p className="mt-2"><strong>Pending:</strong> {pending.join(', ')}</p>}
             </div>
         );
@@ -186,7 +186,7 @@ export default function ManpowerListTable({ profiles, onEdit }: ManpowerListTabl
                                     <TableCell>{profile.trade}</TableCell>
                                     <TableCell><Badge variant={statusVariant[profile.status]}>{profile.status}</Badge></TableCell>
                                     <TableCell>
-                                        <Tooltip>
+                                        {documentProgress === null ? <span title="No applicable documents">N/A</span> : <Tooltip>
                                             <TooltipTrigger asChild>
                                                 <div className={progressStyles.progress} tabIndex={0}>
                                                     <progress max={100} value={documentProgress} aria-label={profile.name + ': ' + Math.round(documentProgress) + '% documents complete'} />
@@ -194,7 +194,7 @@ export default function ManpowerListTable({ profiles, onEdit }: ManpowerListTabl
                                                 </div>
                                             </TooltipTrigger>
                                             <TooltipContent className="max-w-xs">{getProgressTooltip(profile)}</TooltipContent>
-                                        </Tooltip>
+                                        </Tooltip>}
                                     </TableCell>
                                     <TableCell className={cn('text-sm', isExpired && 'text-destructive font-semibold', isExpiringSoon && !isExpired && 'text-orange-500 font-semibold')}>
                                         {nextExpiry ? (
@@ -288,7 +288,7 @@ export default function ManpowerListTable({ profiles, onEdit }: ManpowerListTabl
                                                     {(profile.documents || []).map((doc, index) => (
                                                         <div key={`${doc.name}-${index}`} className={layout.document}>
                                                             <span>{doc.name}</span>
-                                                            <Badge variant={doc.status === 'Collected' || doc.status === 'Received' ? 'success' : 'secondary'}>{doc.status}</Badge>
+                                                            <Badge variant={doc.status === 'Collected' || doc.status === 'Received' ? 'success' : 'secondary'}>{displayDocumentStatus(doc.status)}</Badge>
                                                         </div>
                                                     ))}
                                                 </div>
