@@ -273,6 +273,7 @@ function Sheet({
       r.leaveType !== "Annual"
     );
   }
+  const serials = new Map(rows.filter(used).map((r, i) => [r.id, i + 1]));
   async function download() {
     setExporting(true);
     try {
@@ -378,6 +379,7 @@ function Sheet({
           "Profile changed or unavailable. Refresh and check the employee.",
         );
       discard(row);
+      setExpanded((prev) => ({ ...prev, [row.id]: false }));
       setConfirm(null);
       setMessage(p.name + " · Leave confirmed and locked. Profile updated.");
     } catch (e) {
@@ -514,7 +516,7 @@ function Sheet({
             <thead>
               <tr>
                 {[
-                  "Employee",
+                  "SR No. / Name",
                   "Type",
                   "Leave period",
                   "Days",
@@ -589,46 +591,53 @@ function Sheet({
                 return (
                   <Fragment key={r.id}>
                     <tr className={styles.row} data-tone={alert.kind}>
-                      <td data-label="Employee">
-                        {meta ? (
-                          r.employee
-                        ) : (
-                          <>
-                            <input
-                              aria-label="Employee"
-                              placeholder="Type or select employee"
-                              list="employees"
-                              value={r.employee}
-                              onChange={(e) => {
-                                const employee = e.target.value,
-                                  p = options.get(employee);
-                                const fill: Partial<Fields> = p
-                                  ? profileValues(p, projects)
-                                  : {};
-                                if (p && r.issues?.employee) {
-                                  Object.assign(fill, {
-                                    area: r.area || fill.area,
-                                    designation:
-                                      r.designation || fill.designation,
-                                    joined: r.joined || fill.joined,
-                                    mobile: r.mobile || fill.mobile,
-                                  });
-                                }
-                                if (p)
-                                  change({ employee, ...fill }, "employee");
-                                else patch(r, { employee });
-                              }}
-                            />
-                            {(r.issues?.employee ||
-                              (r.employee && !options.has(r.employee))) && (
-                              <small className={styles.warn}>
-                                Select a matching employee
-                              </small>
+                      <td data-label="SR No. / Name">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="shrink-0 text-xs text-slate-500">
+                            {serials.get(r.id) || "–"}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            {meta ? (
+                              r.employee
+                            ) : (
+                              <>
+                                <input
+                                  aria-label="Employee"
+                                  placeholder="Type or select employee"
+                                  list="employees"
+                                  value={r.employee}
+                                  onChange={(e) => {
+                                    const employee = e.target.value,
+                                      p = options.get(employee);
+                                    const fill: Partial<Fields> = p
+                                      ? profileValues(p, projects)
+                                      : {};
+                                    if (p && r.issues?.employee) {
+                                      Object.assign(fill, {
+                                        area: r.area || fill.area,
+                                        designation:
+                                          r.designation || fill.designation,
+                                        joined: r.joined || fill.joined,
+                                        mobile: r.mobile || fill.mobile,
+                                      });
+                                    }
+                                    if (p)
+                                      change({ employee, ...fill }, "employee");
+                                    else patch(r, { employee });
+                                  }}
+                                />
+                                {(r.issues?.employee ||
+                                  (r.employee && !options.has(r.employee))) && (
+                                  <small className={styles.warn}>
+                                    Select a matching employee
+                                  </small>
+                                )}
+                              </>
                             )}
-                          </>
-                        )}
 
-                        {locked && r.area && <small>{r.area}</small>}
+                            {locked && r.area && <small>{r.area}</small>}
+                          </div>
+                        </div>
                       </td>
                       <td data-label="Type">
                         {locked ? (
@@ -764,11 +773,11 @@ function Sheet({
                             <button
                               disabled={r.original?.status === "Cancelled"}
                               onClick={() => {
-                                if (alert.kind === "overdue")
-                                  setExpanded((prev) => ({
-                                    ...prev,
-                                    [r.id]: true,
-                                  }));
+                                if (filter === "Locked") setFilter("All");
+                                setExpanded((prev) => ({
+                                  ...prev,
+                                  [r.id]: true,
+                                }));
                                 patch(r, {});
                                 setMessage(
                                   "Correction open for " +
