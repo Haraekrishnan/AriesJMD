@@ -8,7 +8,16 @@ import {
 import type { ManpowerProfile, LeaveRecord } from "./types";
 export const canManageLeave = (role?: string) =>
   ["Admin", "Project Coordinator", "Document Controller"].includes(role || "");
-export type Fields = {
+type Detail = {
+  area?: string;
+  designation?: string;
+  joined?: string;
+  mobile?: string;
+  reason?: string;
+  leaveStatus?: string;
+  rejoin?: string;
+};
+export type Fields = Detail & {
   leaveType: LeaveRecord["leaveType"];
   start: string;
   end: string;
@@ -23,6 +32,7 @@ type Event = {
   values: Fields;
 };
 export type RegisterLeave = LeaveRecord & {
+  sheet?: Detail;
   status?: string;
   register?: {
     enteredBy: string;
@@ -51,6 +61,8 @@ export function endFor(start: string, duration: number) {
   return format(addDays(parseISO(start), duration - 1), "yyyy-MM-dd");
 }
 export const fields = (l: RegisterLeave): Fields => ({
+  ...l.sheet,
+  rejoin: day(l.rejoinedDate),
   start: day(l.leaveStartDate),
   end: day(l.plannedEndDate),
   remarks: l.remarks || "",
@@ -95,9 +107,17 @@ export function saveLeave(
   )
     throw Error("Choose a valid leave type and date range.");
   const today = day(now.toISOString());
-  if (old?.rejoinedDate && start >= day(old.rejoinedDate))
-    throw Error("Start must precede the recorded return.");
-  const active = start <= today && end >= today;
+  const rejoin = data.rejoin ?? day(old?.rejoinedDate);
+  if (rejoin && (day(rejoin) !== rejoin || rejoin <= start || rejoin > today))
+    throw Error(
+      "Actual rejoining must be after the start date and no later than today.",
+    );
+  if (data.joined && (day(data.joined) !== data.joined || data.joined > start))
+    throw Error("Check joining date against the leave start.");
+  const active = !rejoin && start <= today && end >= today;
+  const through = rejoin
+    ? format(addDays(parseISO(rejoin), -1), "yyyy-MM-dd")
+    : end;
   if (start > today && !["Working", "On Leave"].includes(p.status))
     throw Error("Cannot schedule leave for an inactive employee.");
   const other = Object.entries(history).filter(
@@ -109,7 +129,7 @@ export function saveLeave(
       const until = l.rejoinedDate
         ? format(addDays(parseISO(l.rejoinedDate), -1), "yyyy-MM-dd")
         : day(l.leaveEndDate) || day(l.plannedEndDate) || from;
-      return from && from <= end && until >= start;
+      return from && from <= through && until >= start;
     })
   )
     throw Error(
@@ -121,7 +141,7 @@ export function saveLeave(
     !old.rejoinedDate &&
     !old.leaveEndDate &&
     status === "On Leave";
-  if (active && !old?.rejoinedDate) {
+  if (active) {
     if (status !== "Working" && !ownsStatus)
       throw Error("Check current employment or leave status first.");
     status = "On Leave";
@@ -156,11 +176,23 @@ export function saveLeave(
     leaveType,
     leaveStartDate: parseISO(start).toISOString(),
     plannedEndDate: parseISO(end).toISOString(),
+    sheet: {
+      area: data.area || "",
+      designation: data.designation || "",
+      joined: data.joined || "",
+      mobile: data.mobile || "",
+      reason: data.reason || "",
+      leaveStatus: data.leaveStatus || "",
+    },
     remarks: data.remarks.trim(),
     register,
     isConfirmed: true,
   };
-  if (!old?.rejoinedDate) {
+  if (rejoin) {
+    record.rejoinedDate = parseISO(rejoin).toISOString();
+    delete record.leaveEndDate;
+  } else {
+    delete record.rejoinedDate;
     if (end < today) record.leaveEndDate = record.plannedEndDate;
     else delete record.leaveEndDate;
   }
