@@ -94,3 +94,33 @@ test("existing legacy leave blocks overlaps, cancelled leave does not", () => {
   prev.status = "Cancelled";
   assert.ok(save(other).leaveHistory.prev);
 });
+test("alerts follow calendar days, including day 30 across months", () => {
+  const status = (start, end) =>
+    api.leaveTiming(
+      { leaveStartDate: start, plannedEndDate: end },
+      "2026-12-15",
+    );
+  assert.equal(status("2026-12-16", "2026-12-20").kind, "upcoming");
+  assert.equal(status("2027-01-14", "2027-01-15").kind, "upcoming");
+  assert.equal(status("2027-01-15", "2027-01-17").kind, "later");
+  assert.equal(status("2026-12-15", "2026-12-17").label, "Starts today");
+  assert.equal(status("2026-12-11", "2026-12-15").label, "Ends today");
+  assert.equal(status("2026-12-11", "2026-12-14").label, "1d overdue");
+});
+test("drafts, cancelled, ended and returned leaves are excluded", () => {
+  const old = { leaveStartDate: "2026-12-01", plannedEndDate: "2026-12-04" };
+  for (const extra of [
+    { status: "Cancelled" },
+    { rejoinedDate: "2026-12-05" },
+    { leaveEndDate: "2026-12-04" },
+  ])
+    assert.equal(
+      api.leaveTiming({ ...old, ...extra }, "2026-12-06").kind,
+      "closed",
+    );
+  assert.equal(api.leaveTiming(undefined, "2026-12-06").kind, "draft");
+});
+test("a past register import still needs a return date", () => {
+  const historical = save(p, { ...data, end: "2026-08-01" }).leaveHistory.entry;
+  assert.equal(api.leaveTiming(historical, "2026-08-02").kind, "overdue");
+});

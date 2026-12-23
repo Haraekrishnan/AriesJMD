@@ -198,3 +198,29 @@ export function saveLeave(
   }
   return { ...p, status, leaveHistory: { ...history, [id]: record } };
 }
+export function leaveTiming(leave: RegisterLeave | undefined, today: string) {
+  if (!leave) return { kind: "draft", label: "Draft" };
+  if (leave.status === "Cancelled")
+    return { kind: "closed", label: "Cancelled" };
+  if (leave.rejoinedDate) return { kind: "closed", label: "Rejoined" };
+  // Past register imports copy the planned end into leaveEndDate automatically. That alone is not proof of a return.
+  if (
+    leave.leaveEndDate &&
+    !(leave.register && leave.leaveEndDate === leave.plannedEndDate)
+  )
+    return { kind: "closed", label: "Ended" };
+  const start = day(leave.leaveStartDate),
+    end = day(leave.plannedEndDate);
+  if (!start || !end || end < start)
+    return { kind: "check", label: "Check dates" };
+  const until = differenceInCalendarDays(parseISO(start), parseISO(today));
+  const late = differenceInCalendarDays(parseISO(today), parseISO(end));
+  if (late > 0) return { kind: "overdue", label: late + "d overdue" };
+  if (until > 30) return { kind: "later", label: "Scheduled" };
+  if (until > 0) return { kind: "upcoming", label: "In " + until + "d" };
+  return {
+    kind: "current",
+    label:
+      late === 0 ? "Ends today" : until === 0 ? "Starts today" : "On leave",
+  };
+}
