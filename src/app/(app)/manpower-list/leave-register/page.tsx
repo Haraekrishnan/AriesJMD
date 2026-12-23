@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ref, push, runTransaction, serverTimestamp } from "firebase/database";
 import {
   LockKeyhole,
@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { useGeneral } from "@/contexts/general-provider";
 import {
-  pasteRows,
+  pasteGrid,
   workbook,
   display,
   profileValues,
@@ -79,10 +79,7 @@ function Sheet({
   actor: { id: string; role: string; name: string };
 }) {
   const { projects } = useGeneral();
-  const [paste, setPaste] = useState(false),
-    [clipboard, setClipboard] = useState(""),
-    [pasteError, setPasteError] = useState(""),
-    [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { manpowerProfiles } = useManpower();
   const [drafts, setDrafts] = useState<Row[]>([]),
     [edits, setEdits] = useState<Record<string, Row>>({});
@@ -160,7 +157,6 @@ function Sheet({
     [options, projects],
   );
 
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [today, setToday] = useState(() => day(new Date().toISOString()));
   useEffect(() => {
     const refresh = () => setToday(day(new Date().toISOString()));
@@ -229,30 +225,55 @@ function Sheet({
       });
     else setDrafts((prev) => prev.filter((d) => d.id !== r.id));
   }
-  function importRows(text: string) {
+
+  function pasteInto(event: React.ClipboardEvent<HTMLTableElement>) {
+    const target = event.target as HTMLElement;
+    const cell = target.closest("td");
+    const tr = cell?.closest("tr");
+    if (!cell || !tr) return;
+    event.preventDefault();
+    const row = rows[tr.sectionRowIndex];
+    if (!row || (row.original && !edits[row.id])) {
+      setMessage("Unlock the row before pasting.");
+      return;
+    }
     try {
-      const values = pasteRows(text, options, projects);
-      const inserted = values.map((value) => ({ ...blank(), ...value }));
-      setDrafts((prev) => [...inserted, ...prev.filter(used)]);
-      setFilter("All");
-      setQuery("");
-      setPaste(false);
-      setClipboard("");
-      setPasteError("");
-      const flagged = inserted.filter(
-        (r) => r.sourceDays || Object.keys(r.issues || {}).length,
-      ).length;
-      setMessage(
-        values.length +
-          " draft rows added. " +
-          flagged +
-          " need review. Check leave types before confirming.",
+      const grid = pasteGrid(
+        event.clipboardData.getData("text/plain"),
+        cell.cellIndex,
+        options,
+        projects,
+        target.getAttribute("aria-label") || "",
       );
-      document.getElementById("sheet-scroll")?.scrollTo(0, 0);
-    } catch (e) {
-      setPaste(true);
-      setClipboard(text);
-      setPasteError(e instanceof Error ? e.message : "Check the pasted rows.");
+      if (row.original && grid.length > 1)
+        throw Error("Paste one correction at a time.");
+      const visible = rows.slice(tr.sectionRowIndex).filter((r) => !r.original);
+      const changes = new Map<string, Row>();
+      const extra: Row[] = [];
+      grid.forEach((apply, i) => {
+        const current = row.original ? row : visible[i] || blank();
+        const next = { ...current, ...apply(current) };
+        if (current.original && next.employee !== current.employee)
+          throw Error("A correction cannot change the employee.");
+        if (!visible[i] && !row.original) extra.push(next);
+        else changes.set(current.id, next);
+      });
+      if (row.original) patch(row, changes.get(row.id)!);
+      else
+        setDrafts((prev) => [
+          ...prev.map((r) => changes.get(r.id) || r),
+          ...extra,
+        ]);
+      setQuery("");
+      setMessage(
+        "Pasted " +
+          grid.length +
+          " row(s). Review and confirm each row to save.",
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Check the pasted data.",
+      );
     }
   }
   function used(r: Row) {
@@ -379,7 +400,7 @@ function Sheet({
           "Profile changed or unavailable. Refresh and check the employee.",
         );
       discard(row);
-      setExpanded((prev) => ({ ...prev, [row.id]: false }));
+
       setConfirm(null);
       setMessage(p.name + " · Leave confirmed and locked. Profile updated.");
     } catch (e) {
@@ -389,16 +410,7 @@ function Sheet({
     }
   }
   return (
-    <div
-      className={styles.page}
-      onPaste={(e) => {
-        const text = e.clipboardData.getData("text/plain");
-        if (text.includes("\t") && !confirm && !log && !paste) {
-          e.preventDefault();
-          importRows(text);
-        }
-      }}
-    >
+    <div className={styles.page}>
       <div className={styles.bar}>
         <div>
           <Link href="/manpower-list" className="text-blue-700">
@@ -407,14 +419,6 @@ function Sheet({
           <h1 className="mt-1 text-2xl font-semibold">Leave register</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => {
-              setPasteError("");
-              setPaste(true);
-            }}
-          >
-            Paste from Excel
-          </button>
           <button onClick={download} disabled={exporting}>
             {exporting ? "Preparing…" : "Download Excel"}
           </button>
@@ -425,39 +429,6 @@ function Sheet({
           </button>
         </div>
       </div>
-      <Dialog open={paste} onOpenChange={setPaste}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Paste from Excel</DialogTitle>
-            <DialogDescription>
-              Copy columns A–L (SR No. through Remark) or B–L (Name through
-              Remark), with or without headings. Use day/month/year dates.
-              Annual is the default unless Emergency is specified. Re Join is
-              the actual return date.
-            </DialogDescription>
-          </DialogHeader>
-          <textarea
-            className="w-full rounded border p-3 text-sm"
-            aria-label="Excel rows"
-            placeholder="Paste Excel rows here"
-            rows={7}
-            value={clipboard}
-            onChange={(e) => setClipboard(e.target.value)}
-          />
-          {pasteError && (
-            <p role="alert" className="text-red-700">
-              {pasteError}
-            </p>
-          )}
-          <button
-            className={styles.primary}
-            disabled={!clipboard.trim()}
-            onClick={() => importRows(clipboard)}
-          >
-            Add as drafts
-          </button>
-        </DialogContent>
-      </Dialog>
       <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
         <div className={styles.bar}>
           <div className="flex flex-wrap gap-2">
@@ -512,7 +483,7 @@ function Sheet({
           ))}
         </datalist>
         <div id="sheet-scroll" className={styles.scroll}>
-          <table>
+          <table onPaste={pasteInto}>
             <thead>
               <tr>
                 {[
@@ -597,287 +568,238 @@ function Sheet({
                   );
                 }
                 const alert = timing.get(r.id)!;
-                const show =
-                  expanded[r.id] ?? !!(r.issues?.joined || r.issues?.rejoin);
-                const toggle = () =>
-                  setExpanded((prev) => ({ ...prev, [r.id]: !show }));
                 return (
-                  <Fragment key={r.id}>
-                    <tr className={styles.row} data-tone={alert.kind}>
-                      <td data-label="SR No.">{serials.get(r.id) || "–"}</td>
-                      <td data-label="Name">
-                        {meta ? (
-                          r.employee
-                        ) : (
-                          <>
-                            <input
-                              aria-label="Employee"
-                              placeholder="Select employee"
-                              list="employees"
-                              value={r.employee}
-                              onChange={(e) => {
-                                const employee = e.target.value,
-                                  p = options.get(employee);
-                                const fill: Partial<Fields> = p
-                                  ? profileValues(p, projects)
-                                  : {};
-                                if (p && r.issues?.employee) {
-                                  Object.assign(fill, {
-                                    area: r.area || fill.area,
-                                    designation:
-                                      r.designation || fill.designation,
-                                    joined: r.joined || fill.joined,
-                                    mobile: r.mobile || fill.mobile,
-                                  });
-                                }
-                                if (p)
-                                  change({ employee, ...fill }, "employee");
-                                else patch(r, { employee });
-                              }}
-                            />
-                            {(r.issues?.employee ||
-                              (r.employee && !options.has(r.employee))) && (
-                              <small className={styles.warn}>
-                                Select a matching employee
-                              </small>
-                            )}
-                          </>
-                        )}
-                      </td>
-                      <td data-label="Area of work">
-                        {cell("area", "Area of work", false)}
-                      </td>
-                      <td data-label="Designation">
-                        {cell("designation", "Designation", false)}
-                      </td>
-                      <td data-label="Joining date">
-                        {cell("joined", "Joining date", true)}
-                      </td>
-                      <td data-label="Leave days">
-                        {locked ? (
-                          n
-                        ) : (
-                          <>
-                            <input
-                              aria-label="Duration in days"
-                              type="number"
-                              min={1}
-                              max={36500}
-                              disabled={!r.start}
-                              value={n || ""}
-                              onChange={(e) =>
-                                change(
-                                  {
-                                    end: endFor(
-                                      r.start,
-                                      Number(e.target.value),
-                                    ),
-                                  },
-                                  "period",
-                                )
+                  <tr key={r.id} className={styles.row} data-tone={alert.kind}>
+                    <td data-label="SR No.">{serials.get(r.id) || "–"}</td>
+                    <td data-label="Name">
+                      {meta ? (
+                        r.employee
+                      ) : (
+                        <>
+                          <input
+                            aria-label="Employee"
+                            placeholder="Select or paste"
+                            list="employees"
+                            value={r.employee}
+                            onChange={(e) => {
+                              const employee = e.target.value,
+                                p = options.get(employee);
+                              const fill: Partial<Fields> = p
+                                ? profileValues(p, projects)
+                                : {};
+                              if (p && r.issues?.employee) {
+                                Object.assign(fill, {
+                                  area: r.area || fill.area,
+                                  designation:
+                                    r.designation || fill.designation,
+                                  joined: r.joined || fill.joined,
+                                  mobile: r.mobile || fill.mobile,
+                                });
                               }
-                            />
-                            {r.sourceDays && (
-                              <div className={styles.warn}>
-                                Excel: {r.sourceDays}
+                              if (p) change({ employee, ...fill }, "employee");
+                              else patch(r, { employee });
+                            }}
+                          />
+                          {(r.issues?.employee ||
+                            (r.employee && !options.has(r.employee))) && (
+                            <small className={styles.warn}>
+                              Select a matching employee
+                            </small>
+                          )}
+                        </>
+                      )}
+                    </td>
+                    <td data-label="Area of work">
+                      {cell("area", "Area of work", false)}
+                    </td>
+                    <td data-label="Designation">
+                      {cell("designation", "Designation", false)}
+                    </td>
+                    <td data-label="Joining date">
+                      {cell("joined", "Joining date", true)}
+                    </td>
+                    <td data-label="Leave days">
+                      {locked ? (
+                        n
+                      ) : (
+                        <>
+                          <input
+                            aria-label="Duration in days"
+                            type="number"
+                            min={1}
+                            max={36500}
+                            disabled={!r.start}
+                            value={n || ""}
+                            onChange={(e) =>
+                              change(
+                                {
+                                  end: endFor(r.start, Number(e.target.value)),
+                                },
+                                "period",
+                              )
+                            }
+                          />
+                          {r.sourceDays && (
+                            <div className={styles.warn}>
+                              Excel: {r.sourceDays}
+                              <button
+                                onClick={() => patch(r, { sourceDays: "" })}
+                              >
+                                Keep dates
+                              </button>
+                              {endFor(r.start, Number(r.sourceDays)) && (
                                 <button
-                                  onClick={() => patch(r, { sourceDays: "" })}
-                                >
-                                  Keep dates
-                                </button>
-                                {endFor(r.start, Number(r.sourceDays)) && (
-                                  <button
-                                    onClick={() =>
-                                      change(
-                                        {
-                                          end: endFor(
-                                            r.start,
-                                            Number(r.sourceDays),
-                                          ),
-                                        },
-                                        "period",
-                                      )
-                                    }
-                                  >
-                                    Use days
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </td>
-
-                      <td data-label="Mobile">
-                        {cell("mobile", "Mobile number", false)}
-                      </td>
-                      <td data-label="Leave period">
-                        {locked ? (
-                          display(r.start) + " – " + display(r.end)
-                        ) : (
-                          <>
-                            <div className={styles.period}>
-                              {(["start", "end"] as const).map((k) => (
-                                <input
-                                  key={k}
-                                  type="date"
-                                  aria-label={k + " date"}
-                                  value={r[k]}
-                                  onChange={(e) =>
-                                    change({ [k]: e.target.value }, "period")
+                                  onClick={() =>
+                                    change(
+                                      {
+                                        end: endFor(
+                                          r.start,
+                                          Number(r.sourceDays),
+                                        ),
+                                      },
+                                      "period",
+                                    )
                                   }
-                                />
-                              ))}
-                            </div>
-                            {r.issues?.period && (
-                              <small className={styles.warn}>
-                                Check dates · {r.issues.period}
-                              </small>
-                            )}
-                          </>
-                        )}
-                      </td>
-                      <td data-label="Type / Reason">
-                        {locked ? (
-                          r.leaveType
-                        ) : (
-                          <>
-                            <select
-                              aria-label="Leave type"
-                              value={r.issues?.leaveType ? "" : r.leaveType}
-                              onChange={(e) =>
-                                change(
-                                  {
-                                    leaveType: e.target
-                                      .value as Fields["leaveType"],
-                                  },
-                                  "leaveType",
-                                )
-                              }
-                            >
-                              {r.issues?.leaveType && (
-                                <option value="">Choose type</option>
+                                >
+                                  Use days
+                                </button>
                               )}
-                              <option>Annual</option>
-                              <option>Emergency</option>
-                            </select>
-                            {r.issues?.leaveType && (
-                              <small className={styles.warn}>
-                                {r.issues.leaveType}
-                              </small>
-                            )}
-                          </>
-                        )}
-                        {cell("reason", "Reason")}
-                      </td>
-                      <td data-label="Status">
-                        <span className={styles.badge}>{alert.label}</span>
-                        {!locked && meta && <small>Editing</small>}
-                        {cell("leaveStatus", "Status")}
-                      </td>
-                      <td data-label="Rejoin">
-                        {cell("rejoin", "Actual rejoining date", true)}
-                      </td>
-                      <td data-label="Remarks">
-                        {cell("remarks", "Remarks", false)}
-                      </td>
-                      <td data-label="Actions">
-                        <div className={styles.actions}>
-                          <button
-                            aria-expanded={show}
-                            aria-label={show ? "Hide details" : "Show details"}
-                            title="Details and history"
-                            onClick={toggle}
-                          >
-                            {show ? "−" : "+"} Details
-                          </button>
-                          {locked ? (
-                            <button
-                              disabled={r.original?.status === "Cancelled"}
-                              onClick={() => {
-                                if (filter === "Locked") setFilter("All");
-                                setExpanded((prev) => ({
-                                  ...prev,
-                                  [r.id]: true,
-                                }));
-                                patch(r, {});
-                                setMessage(
-                                  "Correction open for " +
-                                    r.employee +
-                                    ". The saved leave remains active until confirmed.",
-                                );
-                              }}
-                            >
-                              <LockKeyholeOpen size={14} />
-                              {r.original?.status === "Cancelled"
-                                ? "Cancelled"
-                                : "Unlock"}
-                            </button>
-                          ) : (
-                            <div className="flex gap-1">
-                              <button
-                                title={
-                                  meta ? "Cancel correction" : "Remove draft"
-                                }
-                                aria-label={
-                                  meta ? "Cancel correction" : "Remove draft"
-                                }
-                                onClick={() => discard(r)}
-                              >
-                                ×
-                              </button>
-                              <button
-                                className={styles.primary}
-                                onClick={() => {
-                                  setError("");
-                                  setConfirm(r);
-                                }}
-                              >
-                                <Check size={14} />
-                                Confirm
-                              </button>
                             </div>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                    {show && (
-                      <tr>
-                        <td colSpan={13} className={styles.detail}>
-                          <div className={styles.fields}>
-                            <div>
-                              <strong>Entered by</strong>
-                              {meta ? (
-                                <>
-                                  {meta.enteredName}
-                                  <small>{stamp(meta.enteredAt)}</small>
-                                </>
-                              ) : (
-                                actor.name
-                              )}
-                            </div>
-                            <div>
-                              <strong>Last update</strong>
-                              {meta ? (
-                                <button
-                                  className={styles.history}
-                                  onClick={() => setLog(r)}
-                                >
-                                  <History size={14} />
-                                  <span>
-                                    {meta.updatedName}
-                                    <small>{stamp(meta.updatedAt)}</small>
-                                  </span>
-                                </button>
-                              ) : (
-                                "Draft"
-                              )}
-                            </div>
+                        </>
+                      )}
+                    </td>
+
+                    <td data-label="Mobile">
+                      {cell("mobile", "Mobile number", false)}
+                    </td>
+                    <td data-label="Leave period">
+                      {locked ? (
+                        display(r.start) + " – " + display(r.end)
+                      ) : (
+                        <>
+                          <div className={styles.period}>
+                            {(["start", "end"] as const).map((k) => (
+                              <input
+                                key={k}
+                                type="date"
+                                aria-label={k + " date"}
+                                value={r[k]}
+                                onChange={(e) =>
+                                  change({ [k]: e.target.value }, "period")
+                                }
+                              />
+                            ))}
                           </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                          {r.issues?.period && (
+                            <small className={styles.warn}>
+                              Check dates · {r.issues.period}
+                            </small>
+                          )}
+                        </>
+                      )}
+                    </td>
+                    <td data-label="Type / Reason">
+                      {locked ? (
+                        r.leaveType
+                      ) : (
+                        <>
+                          <select
+                            aria-label="Leave type"
+                            value={r.issues?.leaveType ? "" : r.leaveType}
+                            onChange={(e) =>
+                              change(
+                                {
+                                  leaveType: e.target
+                                    .value as Fields["leaveType"],
+                                },
+                                "leaveType",
+                              )
+                            }
+                          >
+                            {r.issues?.leaveType && (
+                              <option value="">Choose type</option>
+                            )}
+                            <option>Annual</option>
+                            <option>Emergency</option>
+                          </select>
+                          {r.issues?.leaveType && (
+                            <small className={styles.warn}>
+                              {r.issues.leaveType}
+                            </small>
+                          )}
+                        </>
+                      )}
+                      {cell("reason", "Reason")}
+                    </td>
+                    <td data-label="Status">
+                      <span className={styles.badge}>{alert.label}</span>
+                      {!locked && meta && <small>Editing</small>}
+                      {cell("leaveStatus", "Status")}
+                    </td>
+                    <td data-label="Rejoin">
+                      {cell("rejoin", "Actual rejoining date", true)}
+                    </td>
+                    <td data-label="Remarks">
+                      {cell("remarks", "Remarks", false)}
+                    </td>
+                    <td data-label="Actions">
+                      <div className={styles.actions}>
+                        {meta && (
+                          <button
+                            aria-label="Leave history"
+                            title="Leave history"
+                            onClick={() => setLog(r)}
+                          >
+                            <History size={14} />
+                          </button>
+                        )}
+                        {locked ? (
+                          <button
+                            disabled={r.original?.status === "Cancelled"}
+                            onClick={() => {
+                              if (filter === "Locked") setFilter("All");
+                              patch(r, {});
+                              setMessage(
+                                "Correction open for " +
+                                  r.employee +
+                                  ". The saved leave remains active until confirmed.",
+                              );
+                            }}
+                          >
+                            <LockKeyholeOpen size={14} />
+                            {r.original?.status === "Cancelled"
+                              ? "Cancelled"
+                              : "Unlock"}
+                          </button>
+                        ) : (
+                          <div className="flex gap-1">
+                            <button
+                              title={
+                                meta ? "Cancel correction" : "Remove draft"
+                              }
+                              aria-label={
+                                meta ? "Cancel correction" : "Remove draft"
+                              }
+                              onClick={() => discard(r)}
+                            >
+                              ×
+                            </button>
+                            <button
+                              className={styles.primary}
+                              onClick={() => {
+                                setError("");
+                                setConfirm(r);
+                              }}
+                            >
+                              <Check size={14} />
+                              Confirm
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>

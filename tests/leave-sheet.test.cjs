@@ -115,3 +115,33 @@ test("rejoin is validated and details persist without overwriting employee conta
     assert.equal(data[key], row[key]);
   assert.equal(data.rejoin, "2027-02-06");
 });
+
+test("paste ranges preserve adjacent cells and match employee names", () => {
+  const { pasteGrid } = require("../src/lib/leave-sheet.ts");
+  const options = new Map([
+    ["Demo · A1", { name: "Demo", employeeCode: "A1", trade: "L1" }],
+  ]);
+  const blank = {
+    employee: "",
+    remarks: "Keep",
+    start: "",
+    end: "",
+    leaveType: "Annual",
+  };
+  const row = pasteGrid("Demo", 1, options, [])[0](blank);
+  assert.equal(row.employee, "Demo · A1");
+  assert.equal(row.designation, "L1");
+  const [first, second] = pasteGrid("SEZ\tL2\r\nDTA\tL3\r\n", 2, options, []);
+  assert.equal(first(row).remarks, "Keep");
+  assert.equal(second(row).designation, "L3");
+  assert.equal(
+    pasteGrid("03/01/2027", 7, options, [], "end date")[0](row).end,
+    "2027-01-03",
+  );
+  assert.equal(
+    pasteGrid("3\t01234\t01/01/2027 to 05/01/2027", 5, options, [])[0](row)
+      .sourceDays,
+    "3",
+  );
+  assert.throws(() => pasteGrid("one\ttwo", 11, options, [])[0](row), /beyond/);
+});
