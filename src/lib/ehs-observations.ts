@@ -19,7 +19,7 @@ export function isObservationOverdue(observation: EhsObservation, now = new Date
 export function filterObservations(observations: EhsObservation[], filters: ObservationFilters, tab: string, userId?: string, now = new Date()) {
   const query = filters.search.trim().toLowerCase();
   return observations.filter(o => {
-    if (o.parentId) return false;
+    if (o.parentId && !query && !['mine','review','rework','drafts'].includes(tab)) return false;
     if (tab === 'mine' && !needsAction(o, userId)) return false;
     if (tab === 'review' && (!needsAction(o, userId) || workflowStatus(o) !== 'Awaiting review')) return false;
     if (tab === 'rework' && (!needsAction(o, userId) || workflowStatus(o) !== 'Rework required')) return false;
@@ -31,7 +31,7 @@ export function filterObservations(observations: EhsObservation[], filters: Obse
        filters.status === 'Overdue' ? isObservationOverdue(o, now) : o.status === filters.status && !o.irrelevant);
     const riskMatches = filters.risk === 'all' ||
       (filters.risk === 'high-priority' ? ['High', 'Critical'].includes(o.severity) : o.severity === filters.risk);
-    return (!query || `${o.id} CAPA-${o.id.slice(-6)} ${observationText(o.description)} ${o.location || ''}`.toLowerCase().includes(query)) &&
+    return (!query || `${o.id} CAPA-${(o.parentId||o.id).slice(-6)} ${observationText(o.description)} ${o.location || ''}`.toLowerCase().includes(query)) &&
       (filters.category === 'all' || o.category === filters.category) && riskMatches && statusMatches &&
       (filters.site === 'all' || o.projectId === filters.site) &&
       (!filters.date || new Date(o.createdAt).toDateString() === filters.date.toDateString());
@@ -45,6 +45,6 @@ export function observationCsv(rows: EhsObservation[], projectName: (id: string)
     return `"${text.replace(/"/g, '""')}"`;
   };
   return [['Case ID', 'Observation', 'Category', 'Risk', 'Status', 'Site', 'Created', 'Target date', 'Current stage', 'Workflow status', 'Currently assigned to', 'Reported / created by','Closure remark'],
-    ...rows.map(o => [`CAPA-${o.id.slice(-6).toUpperCase()}`, observationText(o.description), o.category, o.severity, o.irrelevant?'Closed/Irrelevant':o.status, projectName(o.projectId), o.createdAt, o.targetDate || '', o.currentStage, workflowStatus(o), userName(responsibleUserId(o) || ''), userName(o.reporterId),o.irrelevant?.reason||''])
+    ...rows.map(o => [`CAPA-${(o.parentId||o.id).slice(-6).toUpperCase()}${o.parentId ? " / "+o.id.slice(-6).toUpperCase() : ""}`, observationText(o.description), o.category, o.severity, o.irrelevant?'Closed/Irrelevant':o.status, projectName(o.projectId), o.createdAt, o.targetDate || '', o.currentStage, workflowStatus(o), userName(responsibleUserId(o) || ''), userName(o.reporterId),o.irrelevant?.reason||''])
   ].map(row => row.map(cell).join(',')).join('\r\n');
 }

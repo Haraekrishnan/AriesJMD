@@ -31,7 +31,7 @@ export default function SafetyObservationsPage() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<ObservationFilters>({...EMPTY_OBSERVATION_FILTERS});
   const masterObservations = useMemo(() => observations.filter(o => !o.parentId), [observations]);
-  const filtered = useMemo(() => filterObservations(masterObservations, filters, tab, user?.id), [masterObservations, filters, tab, user?.id]);
+  const filtered = useMemo(() => filterObservations(observations, filters, tab, user?.id), [observations, filters, tab, user?.id]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / 10));
   const currentPage = Math.min(page, pageCount);
   const pageRows = filtered.slice((currentPage - 1) * 10, currentPage * 10);
@@ -42,7 +42,7 @@ export default function SafetyObservationsPage() {
     { id: 'mine', label: 'Assigned to me', count: attention.count },
     { id: 'review', label: 'My reviews', count: attention.review },
     { id: 'rework', label: 'My rework', count: attention.rework },
-    { id: 'drafts', label: 'My drafts', count: masterObservations.filter(o => !!user && o.status!=='Closed' && o.stages?.[o.currentStage]?.assigneeId===user.id && o.stages[o.currentStage].drafts?.[user.id]).length },
+    { id: 'drafts', label: 'My drafts', count: observations.filter(o => !!user && o.status!=='Closed' && o.stages?.[o.currentStage]?.assigneeId===user.id && o.stages[o.currentStage].drafts?.[user.id]).length },
     { id: 'closed', label: 'Closed', count: masterObservations.filter(o => o.status === 'Closed'&&!o.irrelevant).length },
     { id: 'irrelevant', label: 'Closed/Irrelevant', count: masterObservations.filter(o => !!o.irrelevant).length },
   ];
@@ -52,7 +52,7 @@ export default function SafetyObservationsPage() {
     const link = document.createElement('a'); link.href = url; link.download = 'safety-observations.csv'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  if (cockpitObservation) return <CapaCockpit observation={cockpitObservation} onClose={() => setCockpitId(null)} />;
+  if (cockpitObservation) return <CapaCockpit key={cockpitId} openCase={setCockpitId} observation={cockpitObservation} onClose={() => setCockpitId(null)} />;
   return <div className="ehs-page text-slate-900">
     <header className="flex flex-wrap items-center justify-between gap-5">
       <div><p className="mb-3 text-sm text-slate-500">Workspace <span className="mx-2 text-slate-300">/</span> Safety management</p>

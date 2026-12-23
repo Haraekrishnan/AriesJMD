@@ -26,7 +26,9 @@ import { sendNotificationEmail } from '@/app/actions/sendNotificationEmail';
 import { transitionCase, validateHandoff, type CapaHandoff } from '@/lib/capa-handoff';
 import { capaEmail, type CapaMailEvent } from '@/lib/capa-email';
 import { observationAttention } from '@/lib/capa-workflow';
-import { addHours, format } from 'date-fns';
+import {canReopen} from '@/lib/case-decision';
+import {validateFindings,type Finding,caseLabel} from '@/lib/safety-library';
+import { format } from 'date-fns';
 
 type EhsContextType = {
   audits: EhsAudit[];
@@ -46,7 +48,7 @@ type EhsContextType = {
   
   addObservation: (observation: Omit<EhsObservation, 'id' | 'createdAt' | 'status' | 'currentStage' | 'stages'>, handoff: CapaHandoff) => Promise<void>;
   updateInitiationDetails: (observationId: string, updates: Partial<EhsObservation>) => Promise<void>;
-  splitObservation: (parentId: string, subObservations: { category: any, severity: any, description: string, assigneeId?: string }[]) => void;
+  splitObservation: (parentId:string, rows:Finding[]) => Promise<void>;
   assignStageOwner: (observationId: string, stage: CapaStage, assigneeId: string, targetDate?: string) => void;
   actionStage: (observationId: string, stage: CapaStage, data: any, isSubmit?: boolean, handoff?: CapaHandoff) => Promise<void>;
   reviewStage: (observationId: string, stage: CapaStage, status: 'Completed' | 'Returned', comment: string, nextOwnerData?: CapaHandoff) => Promise<void>;
@@ -246,40 +248,37 @@ export function EhsProvider({ children }: { children: ReactNode }) {
     }
   }, [user, toast, addObservationActivity]);
 
-  const splitObservation = useCallback((parentId: string, subObservations: { category: any, severity: any, description: string, assigneeId?: string }[]) => {
-    if (!user) return;
-    const parent = observations.find(o => o.id === parentId);
-    if (!parent) return;
-    const seniorSafetySupervisor = users.find(u => u.role === 'Senior Safety Supervisor' && u.status !== 'deactivated');
-    const defaultAssigneeId = seniorSafetySupervisor ? seniorSafetySupervisor.id : user.id;
-    const now = new Date();
-    const nowISO = now.toISOString();
-    const updates: Record<string, any> = {};
-
-    subObservations.forEach((sub, index) => {
-        const newRef = push(ref(rtdb, 'ehs/observations'));
-        const newId = newRef.key!;
-        const stages = generateInitialStages(user.id);
-        stages['Initiation'].status = 'Completed';
-        stages['Initiation'].actionedById = user.id;
-        stages['Initiation'].actionedAt = nowISO;
-        stages['Initiation'].reviewedById = user.id;
-        stages['Initiation'].reviewedAt = nowISO;
-        stages['Investigation'].status = 'Pending';
-        stages['Investigation'].assignedById = user.id;
-        stages['Investigation'].assignedAt = nowISO;
-        stages['Investigation'].assigneeId = (sub.assigneeId && sub.assigneeId !== 'unassigned') ? sub.assigneeId : defaultAssigneeId;
-        stages['Investigation'].targetDate = addHours(now, 24).toISOString();
-        const subObs: EhsObservation = { ...parent, id: newId, parentId: parentId, category: sub.category, severity: sub.severity, description: sub.description, createdAt: nowISO, currentStage: 'Investigation', status: 'Open', stages, ccUserIds: parent.ccUserIds || [] };
-        updates[`ehs/observations/${newId}`] = sanitizeData(subObs);
+  const splitObservation = useCallback(async (parentId:string, rows:Finding[]) => {
+    const parent = observations.find(o=>o.id===parentId);
+    if (!user || !parent || parent.parentId || parent.status==='Closed' ||
+      (!canReopen(user.role) && parent.stages[parent.currentStage]?.assigneeId!==user.id))
+      throw Error('Only the active owner or a supervisor can split an open parent case.');
+    validateFindings(rows);
+    const root=ref(rtdb,'ehs/observations');
+    const now=new Date().toISOString();
+    const children=rows.map(row=>{
+      const owner=validateHandoff(row,users);
+      const id=push(root).key!;
+      const stages=generateInitialStages(user.id);
+      Object.assign(stages.Initiation,{status:'Completed',actionedById:user.id,actionedAt:now,reviewedById:user.id,reviewedAt:now});
+      Object.assign(stages.Investigation,owner,{assignedById:user.id,assignedAt:now});
+      const child:EhsObservation={
+        id,parentId,projectId:parent.projectId,location:parent.location,reporterId:parent.reporterId,
+        category:row.category,severity:row.severity,description:row.description.trim(),
+        createdAt:now,lastUpdated:now,currentStage:'Investigation',status:'Open',stages,ccUserIds:parent.ccUserIds||[],
+        activities:{init:{id:'init',userId:user.id,date:now,action:'Split from '+caseLabel(parent)+' by '+user.name}}
+      };
+      return child;
     });
-
-    const commentRef = push(ref(rtdb, `ehs/observations/${parentId}/stages/Initiation/comments`));
-    updates[`ehs/observations/${parentId}/stages/Initiation/comments/${commentRef.key}`] = { id: commentRef.key, userId: user.id, text: `Observation split into ${subObservations.length} sub-cases.`, date: nowISO };
-    update(ref(rtdb), updates);
-    addObservationActivity(parentId, `Splitting case into ${subObservations.length} specific workflows.`);
-    toast({ title: 'Observation Split' });
-  }, [user, observations, users, toast, addObservationActivity]);
+    const activity=push(root).key!;
+    const updates:Record<string,unknown>={};
+    for(const child of children)updates[child.id]=sanitizeData(child);
+    updates[parentId+'/activities/'+activity]={id:activity,userId:user.id,date:now,action:'Created sub-observations '+children.map(caseLabel).join(', ')};
+    updates[parentId+'/lastUpdated']=now;
+    await update(root,updates);
+    toast({title:'Sub-observations created'});
+    await Promise.allSettled(children.map(child=>notifyCapa(child,'created')));
+  },[user,observations,users,toast,notifyCapa]);
 
   const assignStageOwner = useCallback((observationId: string, stage: CapaStage, assigneeId: string, targetDate?: string) => {
     if (!user) return;
@@ -355,9 +354,10 @@ export function EhsProvider({ children }: { children: ReactNode }) {
 
   const deleteObservation = useCallback((observationId: string) => {
     if (user?.role !== 'Admin') return;
+    if(observations.some(o=>o.parentId===observationId)){toast({title:'This case has sub-observations and cannot be deleted.',variant:'destructive'});return;}
     remove(ref(rtdb, `ehs/observations/${observationId}`));
     toast({ title: 'Record Wiped', variant: 'destructive' });
-  }, [user, toast]);
+  }, [user, toast, observations]);
 
   const reviewAudit = useCallback((auditId: string, status: 'Approved' | 'Rejected', comment: string) => {
     if (user?.role !== 'Senior Safety Supervisor' && user?.role !== 'Admin') return;

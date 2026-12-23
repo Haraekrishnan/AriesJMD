@@ -1,179 +1,323 @@
-'use client';
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { useEhs } from '@/contexts/ehs-provider';
-import { useGeneral } from '@/contexts/general-provider';
-import RecordToolbar, { RecordMetrics } from '@/components/ehs/RecordToolbar';
-import { caseDocuments, displayDate, safeDocumentUrl } from '@/lib/ehs-records';
-import { FileText, ExternalLink, BookOpen } from 'lucide-react';
-import { CAPA_STAGES } from '@/lib/ehs-observations';
+"use client";
+import { useEffect, useState } from "react";
+import { onValue, push, ref, set } from "firebase/database";
+import { rtdb } from "@/lib/rtdb";
+import { useAuth } from "@/contexts/auth-provider";
+import { useEhs } from "@/contexts/ehs-provider";
+import { canReopen } from "@/lib/case-decision";
+import { caseDocuments, displayDate } from "@/lib/ehs-records";
+import { libraryEntry } from "@/lib/safety-library";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogHeader,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { ExternalLink, Download, Plus, FolderOpen } from "lucide-react";
+import Link from "next/link";
 
-export default function EhsDocumentsPage() {
-  const { observations } = useEhs();
-  const { projects } = useGeneral();
-  const [search, setSearch] = useState('');
-  const [stage, setStage] = useState('all');
-  const [site, setSite] = useState('all');
-  const documents = caseDocuments(observations);
-  const filtered = documents.filter(
-    (doc) =>
-      (stage === 'all' || doc.stage === stage) &&
-      (site === 'all' || doc.projectId === site) &&
-      [doc.name, doc.caseId, doc.stage]
-        .join(' ')
+type Entry = ReturnType<typeof libraryEntry> & {
+  createdAt: string;
+  by: string;
+  id: string;
+};
+const path = "ehs/safetyLibrary";
+const input = "w-full rounded-lg border bg-white px-3 py-2 text-sm";
+const primary =
+  "inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60";
+const secondary =
+  "inline-flex items-center justify-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50";
+
+export default function SafetyLibrary() {
+  const { user } = useAuth(),
+    { observations } = useEhs();
+  const allowed = !!user && canReopen(user.role);
+  const [docs, setDocs] = useState<Entry[]>([]),
+    [loading, setLoading] = useState(true),
+    [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState(""),
+    [filter, setFilter] = useState(""),
+    [open, setOpen] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!user) return;
+    return onValue(
+      ref(rtdb, path),
+      (snap) => {
+        const rows: Entry[] = [];
+        snap.forEach((child) => {
+          const raw = child.val();
+          try {
+            rows.push({
+              ...libraryEntry(raw.name, raw.category, raw.url),
+              by: raw.by,
+              id: child.key!,
+              createdAt: new Date(raw.createdAt).toISOString(),
+            });
+          } catch {
+            /* Skip malformed records and unsafe links. */
+          }
+        });
+        setDocs(rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        setLoading(false);
+        setLoadError(false);
+      },
+      () => {
+        setLoadError(true);
+        setLoading(false);
+      },
+    );
+  }, [user?.id]);
+  const categories = Array.from(new Set(docs.map((d) => d.category))).sort();
+  const visible = docs.filter(
+    (d) =>
+      (!filter || filter === d.category) &&
+      (d.name + " " + d.category)
         .toLowerCase()
-        .includes(search.toLowerCase()),
+        .includes(query.trim().toLowerCase()),
   );
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!user || !canReopen(user.role) || busy) return;
+    const form = new FormData(e.currentTarget);
+    setError("");
+    setBusy(true);
+    try {
+      const data = libraryEntry(
+        String(form.get("name")),
+        String(form.get("category")),
+        String(form.get("url")),
+      );
+      const category =
+        categories.find(
+          (c) => c.toLowerCase() === data.category.toLowerCase(),
+        ) || data.category;
+      if (docs.some((d) => d.url === data.url && d.category === category))
+        throw Error("This link is already listed in this category.");
+      await set(push(ref(rtdb, path)), {
+        ...data,
+        category,
+        by: user.id,
+        createdAt: new Date().toISOString(),
+      });
+      setFilter("");
+      setQuery("");
+      setOpen(false);
+      setNotice("Document added to the library.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add document.");
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="ehs-page text-slate-900">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="mb-2 text-xs text-slate-500">
-            Workspace / Safety management
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Safety library
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Documents attached to your CAPA case records.
+          <h1 className="text-3xl font-semibold">Safety library</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Find reusable safety documents by name or category.
           </p>
         </div>
-        <Link
-          href="/downloads"
-          className="rounded-lg border bg-white px-4 py-3 text-sm font-medium text-blue-600"
-        >
-          Company forms & documents ↗
-        </Link>
-      </header>
-      <RecordMetrics
-        items={[
-          { label: 'Case documents', value: documents.length },
-          {
-            label: 'Cases with documents',
-            value: new Set(documents.map((d) => d.caseId)).size,
-          },
-          {
-            label: 'Sites represented',
-            value: new Set(documents.map((d) => d.projectId).filter(Boolean))
-              .size,
-          },
-          {
-            label: 'Stages represented',
-            value: new Set(documents.map((d) => d.stage)).size,
-          },
-        ]}
-      />
-      <RecordToolbar
-        search={search}
-        onSearch={setSearch}
-        count={filtered.length}
-        onReset={() => {
-          setSearch('');
-          setStage('all');
-          setSite('all');
-        }}
-        filters={[
-          {
-            label: 'Lifecycle stage',
-            value: stage,
-            onChange: setStage,
-            options: [
-              { value: 'all', label: 'All stages' },
-              ...CAPA_STAGES.map((value) => ({ value, label: value })),
-            ],
-          },
-          {
-            label: 'Site',
-            value: site,
-            onChange: setSite,
-            options: [
-              { value: 'all', label: 'All sites' },
-              ...projects.map((p) => ({ value: p.id, label: p.name })),
-            ],
-          },
-        ]}
-      />
-      <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
-        <div className="border-b p-5">
-          <h2 className="font-semibold">Case document register</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Attach or update documents in the relevant case stage. Company
-            policies and templates remain in Forms & Documents.
-          </p>
-        </div>
-        {filtered.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500">
-                <tr>
-                  {['Document', 'Case / stage', 'Site', 'Added', 'File'].map(
-                    (title) => (
-                      <th key={title} className="p-4 font-medium">
-                        {title}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.map((doc) => {
-                  const url = safeDocumentUrl(doc.url);
-                  return (
-                    <tr key={doc.key} className="hover:bg-slate-50">
-                      <td className="max-w-[320px] break-words p-4 font-medium">
-                        <FileText className="mb-2 h-5 w-5 text-blue-600" />
-                        {doc.name}
-                      </td>
-                      <td className="p-4">
-                        <p>CAPA-{doc.caseId.slice(-6).toUpperCase()}</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {doc.stage}
-                        </p>
-                      </td>
-                      <td className="p-4">
-                        {projects.find((p) => p.id === doc.projectId)?.name ||
-                          'Not recorded'}
-                      </td>
-                      <td className="p-4">{displayDate(doc.uploadedAt)}</td>
-                      <td className="p-4">
-                        {url ? (
-                          <a
-                            className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-blue-600"
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={'Open ' + doc.name}
-                          >
-                            Open <ExternalLink className="h-4 w-4" />
-                          </a>
-                        ) : (
-                          <span className="text-slate-500">Unavailable</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="px-6 py-8 text-center">
-            <BookOpen className="mx-auto mb-4 h-10 w-10 text-slate-300" />
-            <h3 className="font-medium">No documents found</h3>
-            <p className="mt-2 text-sm text-slate-500">
-              {documents.length
-                ? 'Change your search or filters to find a document.'
-                : 'Documents attached to CAPA stages will appear here.'}
-            </p>
-            <Link
-              href="/ehs/observations"
-              className="mt-5 inline-block text-sm font-medium text-blue-600"
+        <div className="flex flex-wrap gap-2">
+          <Link href="/downloads" className={secondary}>
+            Company forms & documents ↗
+          </Link>
+          {allowed && (
+            <button
+              type="button"
+              className={primary}
+              onClick={() => {
+                setError("");
+                setOpen(true);
+              }}
             >
-              Open safety observations →
-            </Link>
-          </div>
+              <Plus size={17} />
+              Add document
+            </button>
+          )}
+        </div>
+      </header>
+      <Link
+        href="/ehs/documents/register"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex flex-wrap items-center gap-4 rounded-xl border border-blue-200 bg-blue-50 p-5 text-blue-900"
+      >
+        <FolderOpen size={26} />
+        <div className="flex-1">
+          <strong>Case document register</strong>
+          <p className="text-sm">
+            {caseDocuments(observations).length} attachments from observation
+            stages
+          </p>
+        </div>
+        <span className={secondary}>
+          Open register <ExternalLink size={16} />
+        </span>
+      </Link>
+      <section className="rounded-xl border bg-white">
+        <div className="flex flex-wrap items-center gap-3 border-b p-4">
+          <h2 className="font-semibold">
+            Library documents ({visible.length})
+          </h2>
+          <input
+            type="search"
+            aria-label="Search documents"
+            placeholder="Search name or category"
+            className={input + " min-w-40 flex-1"}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <select
+            aria-label="Filter category"
+            className="max-w-full rounded-lg border p-2 text-sm"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="">All categories</option>
+            {categories.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <button
+            className="text-sm text-blue-700"
+            onClick={() => {
+              setQuery("");
+              setFilter("");
+            }}
+          >
+            Reset
+          </button>
+        </div>
+        {notice && (
+          <p role="status" className="px-4 pt-3 text-sm text-green-800">
+            {notice}
+          </p>
         )}
+        {loadError || loading || !visible.length ? (
+          <p className="p-8 text-center text-slate-600">
+            {loadError
+              ? "Library unavailable. Check your access and refresh."
+              : loading
+                ? "Loading documents…"
+                : docs.length
+                  ? "No matching documents."
+                  : "No reusable documents have been added yet."}
+          </p>
+        ) : (
+          <ul className="divide-y">
+            {visible.map((d) => (
+              <li
+                key={d.id}
+                className="flex flex-wrap items-center gap-3 p-4 text-sm"
+              >
+                <div className="min-w-0 flex-1 basis-48 break-words">
+                  <strong>{d.name}</strong>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Added {displayDate(d.createdAt)}
+                  </p>
+                </div>
+                <span className="max-w-full break-words rounded bg-blue-50 px-3 py-1 text-blue-800">
+                  {d.category}
+                </span>
+                <a
+                  className={secondary}
+                  href={d.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open <ExternalLink size={14} />
+                </a>
+                <a
+                  className={secondary}
+                  href={d.url}
+                  download
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Download size={14} />
+                  Download
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="border-t p-4 text-xs text-slate-600">
+          If the file opens in a viewer, use its download button. Access depends
+          on the file owner’s sharing settings.
+        </p>
       </section>
+      {allowed && (
+        <Dialog
+          open={open}
+          onOpenChange={(v) => {
+            if (!busy) setOpen(v);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add safety document</DialogTitle>
+              <DialogDescription>
+                Use a link that library readers have permission to open.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={save} className="space-y-4 text-sm">
+              <label className="block">
+                Document name
+                <input className={input} name="name" maxLength={150} required />
+              </label>
+              <label className="block">
+                Category
+                <input
+                  className={input}
+                  name="category"
+                  list="safety-categories"
+                  placeholder="Choose or type a category"
+                  maxLength={80}
+                  required
+                />
+              </label>
+              <datalist id="safety-categories">
+                {categories.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              <label className="block">
+                Document link
+                <input
+                  className={input}
+                  name="url"
+                  type="url"
+                  required
+                  placeholder="https://"
+                />
+              </label>
+              {error && (
+                <p role="alert" className="text-red-700">
+                  {error}
+                </p>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  className={secondary}
+                  disabled={busy}
+                  onClick={() => setOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button disabled={busy} className={primary}>
+                  {busy ? "Saving…" : "Save document"}
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

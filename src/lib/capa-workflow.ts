@@ -110,7 +110,7 @@ export function reworkNote(record?: CapaStageRecord) {
 
 /** One source for personal queues, sidebar badges, and the initial register view. */
 export function observationAttention(observations: EhsObservation[], userId?: string) {
-  const mine = observations.filter(o => !o.parentId && needsAction(o, userId));
+  const mine = observations.filter(o => needsAction(o, userId));
   const rework = mine.filter(o => workflowStatus(o) === 'Rework required').length;
   const review = mine.filter(o => workflowStatus(o) === 'Awaiting review').length;
   return { count: mine.length, rework, review, defaultTab: rework ? 'rework' : review ? 'review' : mine.length ? 'mine' : 'all' };

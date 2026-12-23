@@ -1,6 +1,8 @@
 'use client';
 
 import { workflowStatus, responsibleUserId, reworkNote, needsAction } from '@/lib/capa-workflow';
+import {caseLabel} from '@/lib/safety-library';
+import {Findings} from './Findings';
 import React, { useMemo, useState, useRef, MouseEvent } from 'react';
 import { 
     Table, 
@@ -177,8 +179,7 @@ export default function CapaTable({ observations, selectedId, onSelect, onOpenCo
                                     className="hover:underline flex flex-col items-start leading-tight"
                                     onClick={(e) => { e.stopPropagation(); onOpenCockpit(obs.id); }}
                                 >
-                                    <span>CAPA-</span>
-                                    <span>{obs.id.slice(-6).toUpperCase()}</span>
+                                    <span>{caseLabel(obs)}</span>
                                 </button>
                             </TableCell>
                             <TableCell className="py-4">
@@ -204,6 +205,7 @@ export default function CapaTable({ observations, selectedId, onSelect, onOpenCo
                                         </div>
                                     </div>
                                 </div>
+                            <Findings compact obs={obs} openCase={onOpenCockpit}/>
                             </TableCell>
 
                             <TableCell className="min-w-[190px] max-w-[240px] text-sm align-top py-4">

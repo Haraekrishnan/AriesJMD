@@ -1,4 +1,5 @@
 'use client';
+import {RotateCcw,Ban} from 'lucide-react';
 import {useState} from 'react';
 import {push,ref,runTransaction} from 'firebase/database';
 import {rtdb} from '@/lib/rtdb';
@@ -40,7 +41,7 @@ export default function CaseDecision({obs,stage,onResume}:{obs:EhsObservation;st
  }
  return <section className="mb-3 rounded-lg border bg-white p-3 text-sm">
  {obs.irrelevant&&<p className="mb-2 whitespace-pre-wrap break-words"><strong>Closed/Irrelevant</strong> · {users.find(u=>u.id===obs.irrelevant?.by)?.name||'Former user'} · {new Date(obs.irrelevant.at).toLocaleString()}<br/>{obs.irrelevant.reason}</p>}
- {permitted&&!open&&<button type="button" className="font-semibold text-blue-700" onClick={()=>setOpen(true)}>{action}</button>}
+ {permitted&&!open&&<button type="button" className={'inline-flex items-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-white shadow-sm '+(closed?'bg-blue-700 hover:bg-blue-800':'bg-amber-800 hover:bg-amber-900')} onClick={()=>{setTarget(obs.currentStage);setOpen(true)}}>{closed?<RotateCcw size={18}/>:<Ban size={18}/>}{action}</button>}
  {permitted&&open&&<div className="space-y-2">
  {closed?<><label>Resume from <select className="rounded border p-2" value={target} onChange={e=>setTarget(e.target.value as CapaStage)}>{choices.map(s=><option key={s}>{s}</option>)}</select></label><p>Data and attachments stay saved. This stage and subsequent stages will need approval again.</p></>:<p>Save any draft first. This closes the case without completing later stages. Existing attachments stay on the case.</p>}
  <textarea className="block w-full rounded border p-2" aria-label="Decision reason" maxLength={2000} placeholder="Required reason and supporting document reference" value={reason} onChange={e=>setReason(e.target.value)}/>

@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import {format,parseISO} from 'date-fns';
+import {MapPin,Calendar} from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

@@ -1,3 +1,4 @@
+import {caseLabel} from './safety-library';
 import type { EhsObservation, User, CapaStage } from './types';
 import { observationText } from './ehs-observations';
 import { responsibleUserId, workflowStatus, reworkNote } from './capa-workflow';
@@ -56,7 +57,7 @@ export function capaEmail(
       ? record.reviewTargetDate
       : record?.targetDate;
   const rows = [
-    ['Case', 'CAPA-' + obs.id.slice(-6).toUpperCase()],
+    ['Case', caseLabel(obs)],
     ['Event', title + ' · ' + changedStage],
     ['Current stage', obs.currentStage],
     ['Status', workflowStatus(obs)],
@@ -84,7 +85,7 @@ export function capaEmail(
     missingEmails: recipients
       .filter((u) => !u.email?.trim())
       .map((u) => u.name),
-    subject: `${title}: CAPA-${obs.id.slice(-6).toUpperCase()} · ${obs.currentStage}`,
+    subject: `${title}: ${caseLabel(obs)} · ${obs.currentStage}`,
     htmlBody: `<h2>${escape(title)}</h2><table>${rows.map(([label, value]) => `<tr><th style="text-align:left;vertical-align:top;padding:8px">${escape(label)}</th><td style="padding:8px;white-space:pre-wrap">${escape(value)}</td></tr>`).join('')}</table>${details ? `<h3>Stage findings</h3>${details}` : ''}<p><a href="${escape(origin + '/ehs/observations?case=' + encodeURIComponent(obs.id))}">Open safety observation</a></p>`,
   };
 }

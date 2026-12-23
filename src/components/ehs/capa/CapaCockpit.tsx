@@ -3,6 +3,8 @@ import CapaStatusBanner from './cockpit/CapaStatusBanner';
 import { validateStageData, workflowStatus } from '@/lib/capa-workflow';
 import CapaHandoffFields from './CapaHandoffFields';
 import { validateHandoff, type CapaHandoff } from '@/lib/capa-handoff';
+import {caseLabel} from '@/lib/safety-library';
+import {Findings} from './Findings';
 import CaseDecision from './CaseDecision';
 import React, { useState, useEffect } from 'react';
 import {
@@ -45,9 +47,10 @@ import CapaActionFooter from './cockpit/CapaActionFooter';
 
 export default function CapaCockpit({
   observation,
-  onClose,
+  onClose,openCase,
 }: {
   observation: EhsObservation;
+  openCase:(id:string)=>void;
   onClose: () => void;
 }) {
   const { user, users } = useAuth();
@@ -113,7 +116,7 @@ export default function CapaCockpit({
               </Button>
               <span className="hidden h-6 w-px bg-slate-200 sm:block" />
               <h1 className="text-xl font-semibold tracking-tight">
-                CAPA-{observation.id.slice(-6).toUpperCase()}
+                {caseLabel(observation)}
               </h1>
               <Badge
                 variant="outline"
@@ -190,6 +193,7 @@ export default function CapaCockpit({
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <main className="flex min-w-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+              <Findings obs={observation} openCase={openCase}/>
               <CaseDecision key={observation.id+viewingStage+observation.status} obs={observation} stage={viewingStage} onResume={setViewingStage}/>
               {draft&&<p className="mb-3 rounded border bg-blue-50 p-3 text-sm text-blue-900">Your saved draft · {new Date(draft.savedAt).toLocaleString()} · Continue editing and submit when ready.</p>}
               {!observation.irrelevant&&<CapaStatusBanner observation={observation} stage={viewingStage} canReview={canReview} onReview={beginReview} />}
