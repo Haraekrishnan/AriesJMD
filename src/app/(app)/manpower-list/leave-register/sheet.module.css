@@ -87,20 +87,64 @@
 .page table {
   table-layout: fixed;
 }
+
+.page table {
+  font-size: 12px;
+}
+.page th,
+.row td {
+  padding: 5px 4px;
+  white-space: normal;
+  vertical-align: middle;
+}
+.page th {
+  padding-block: 10px;
+  overflow-wrap: normal;
+}
+.page th:nth-child(1) {
+  width: 37px;
+}
 .page th:nth-child(2) {
-  width: 12%;
+  width: 13%;
 }
-.page th:nth-child(3) {
-  width: 27%;
-}
-.page th:nth-child(4) {
-  width: 8%;
-}
-.page th:nth-child(5) {
-  width: 12%;
+.page th:nth-child(5),
+.page th:nth-child(8),
+.page th:nth-child(11) {
+  width: 137px;
 }
 .page th:nth-child(6) {
-  width: 229px;
+  width: 58px;
+}
+.page th:nth-child(7) {
+  width: 98px;
+}
+.page th:nth-child(9) {
+  width: 112px;
+}
+.page th:last-child {
+  width: 122px;
+}
+.page .row td input,
+.page .row td select {
+  padding: 3px;
+  min-height: 30px;
+  font-size: 12px;
+}
+.page .row td > div:not(:first-child) {
+  margin-top: 4px;
+}
+.page .actions {
+  justify-content: center;
+}
+.page .actions button {
+  padding: 5px;
+  font-size: 11px;
+}
+.page .period {
+  flex-direction: column;
+}
+.row td:nth-child(2) {
+  font-weight: 600;
 }
 .page small {
   display: block;
@@ -217,18 +261,7 @@
   padding: 4px;
   white-space: normal;
 }
-@container (max-width:1150px) {
-  .period {
-    flex-direction: column;
-  }
-  .page th:nth-child(3) {
-    width: 19%;
-  }
-  .page th:nth-child(2) {
-    width: 15%;
-  }
-}
-@container (max-width:940px) {
+@container (max-width:1250px) {
   .page table,
   .page tbody,
   .page tr,
@@ -255,12 +288,11 @@
     font-size: 11px;
     margin-bottom: 4px;
   }
-  .row td:first-child,
-  .row td:nth-child(3),
+  .row td:nth-child(8),
   .row td:last-child {
     grid-column: 1/-1;
   }
-  .period {
+  .page .period {
     flex-direction: row;
     flex-wrap: wrap;
   }
@@ -282,5 +314,13 @@
   }
   .bar input {
     max-width: 100%;
+  }
+}
+@container (min-width:680px) and (max-width:1250px) {
+  .page tr.row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .row td:nth-child(8) {
+    grid-column: span 1;
   }
 }

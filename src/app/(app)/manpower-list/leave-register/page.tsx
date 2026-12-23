@@ -516,11 +516,18 @@ function Sheet({
             <thead>
               <tr>
                 {[
-                  "SR No. / Name",
-                  "Type",
+                  "SR No.",
+                  "Name",
+                  "Area of work",
+                  "Designation",
+                  "Joining date",
+                  "Leave days",
+                  "Mobile",
                   "Leave period",
-                  "Days",
+                  "Type / Reason",
                   "Status",
+                  "Rejoin",
+                  "Remarks",
                   "Actions",
                 ].map((h) => (
                   <th key={h}>{h}</th>
@@ -556,13 +563,19 @@ function Sheet({
                 ) {
                   return (
                     <div>
-                      <strong>{title}</strong>
                       {locked ? (
                         (date ? display(r[key]) : r[key]) || "—"
                       ) : (
                         <>
                           <input
                             aria-label={title}
+                            placeholder={
+                              key === "reason"
+                                ? "Reason"
+                                : key === "leaveStatus"
+                                  ? "Status"
+                                  : undefined
+                            }
                             type={date ? "date" : "text"}
                             maxLength={1000}
                             value={r[key] || ""}
@@ -591,113 +604,56 @@ function Sheet({
                 return (
                   <Fragment key={r.id}>
                     <tr className={styles.row} data-tone={alert.kind}>
-                      <td data-label="SR No. / Name">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="shrink-0 text-xs text-slate-500">
-                            {serials.get(r.id) || "–"}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            {meta ? (
-                              r.employee
-                            ) : (
-                              <>
-                                <input
-                                  aria-label="Employee"
-                                  placeholder="Type or select employee"
-                                  list="employees"
-                                  value={r.employee}
-                                  onChange={(e) => {
-                                    const employee = e.target.value,
-                                      p = options.get(employee);
-                                    const fill: Partial<Fields> = p
-                                      ? profileValues(p, projects)
-                                      : {};
-                                    if (p && r.issues?.employee) {
-                                      Object.assign(fill, {
-                                        area: r.area || fill.area,
-                                        designation:
-                                          r.designation || fill.designation,
-                                        joined: r.joined || fill.joined,
-                                        mobile: r.mobile || fill.mobile,
-                                      });
-                                    }
-                                    if (p)
-                                      change({ employee, ...fill }, "employee");
-                                    else patch(r, { employee });
-                                  }}
-                                />
-                                {(r.issues?.employee ||
-                                  (r.employee && !options.has(r.employee))) && (
-                                  <small className={styles.warn}>
-                                    Select a matching employee
-                                  </small>
-                                )}
-                              </>
-                            )}
-
-                            {locked && r.area && <small>{r.area}</small>}
-                          </div>
-                        </div>
-                      </td>
-                      <td data-label="Type">
-                        {locked ? (
-                          r.leaveType
+                      <td data-label="SR No.">{serials.get(r.id) || "–"}</td>
+                      <td data-label="Name">
+                        {meta ? (
+                          r.employee
                         ) : (
                           <>
-                            <select
-                              aria-label="Leave type"
-                              value={r.issues?.leaveType ? "" : r.leaveType}
-                              onChange={(e) =>
-                                change(
-                                  {
-                                    leaveType: e.target
-                                      .value as Fields["leaveType"],
-                                  },
-                                  "leaveType",
-                                )
-                              }
-                            >
-                              {r.issues?.leaveType && (
-                                <option value="">Choose type</option>
-                              )}
-                              <option>Annual</option>
-                              <option>Emergency</option>
-                            </select>
-                            {r.issues?.leaveType && (
+                            <input
+                              aria-label="Employee"
+                              placeholder="Select employee"
+                              list="employees"
+                              value={r.employee}
+                              onChange={(e) => {
+                                const employee = e.target.value,
+                                  p = options.get(employee);
+                                const fill: Partial<Fields> = p
+                                  ? profileValues(p, projects)
+                                  : {};
+                                if (p && r.issues?.employee) {
+                                  Object.assign(fill, {
+                                    area: r.area || fill.area,
+                                    designation:
+                                      r.designation || fill.designation,
+                                    joined: r.joined || fill.joined,
+                                    mobile: r.mobile || fill.mobile,
+                                  });
+                                }
+                                if (p)
+                                  change({ employee, ...fill }, "employee");
+                                else patch(r, { employee });
+                              }}
+                            />
+                            {(r.issues?.employee ||
+                              (r.employee && !options.has(r.employee))) && (
                               <small className={styles.warn}>
-                                {r.issues.leaveType}
+                                Select a matching employee
                               </small>
                             )}
                           </>
                         )}
                       </td>
-                      <td data-label="Leave period">
-                        {locked ? (
-                          display(r.start) + " – " + display(r.end)
-                        ) : (
-                          <>
-                            <div className={styles.period}>
-                              {(["start", "end"] as const).map((k) => (
-                                <input
-                                  key={k}
-                                  type="date"
-                                  aria-label={k + " date"}
-                                  value={r[k]}
-                                  onChange={(e) =>
-                                    change({ [k]: e.target.value }, "period")
-                                  }
-                                />
-                              ))}
-                            </div>
-                            {r.issues?.period && (
-                              <small className={styles.warn}>
-                                Check dates · {r.issues.period}
-                              </small>
-                            )}
-                          </>
-                        )}
+                      <td data-label="Area of work">
+                        {cell("area", "Area of work", false)}
                       </td>
-                      <td data-label="Days">
+                      <td data-label="Designation">
+                        {cell("designation", "Designation", false)}
+                      </td>
+                      <td data-label="Joining date">
+                        {cell("joined", "Joining date", true)}
+                      </td>
+                      <td data-label="Leave days">
                         {locked ? (
                           n
                         ) : (
@@ -752,12 +708,78 @@ function Sheet({
                         )}
                       </td>
 
+                      <td data-label="Mobile">
+                        {cell("mobile", "Mobile number", false)}
+                      </td>
+                      <td data-label="Leave period">
+                        {locked ? (
+                          display(r.start) + " – " + display(r.end)
+                        ) : (
+                          <>
+                            <div className={styles.period}>
+                              {(["start", "end"] as const).map((k) => (
+                                <input
+                                  key={k}
+                                  type="date"
+                                  aria-label={k + " date"}
+                                  value={r[k]}
+                                  onChange={(e) =>
+                                    change({ [k]: e.target.value }, "period")
+                                  }
+                                />
+                              ))}
+                            </div>
+                            {r.issues?.period && (
+                              <small className={styles.warn}>
+                                Check dates · {r.issues.period}
+                              </small>
+                            )}
+                          </>
+                        )}
+                      </td>
+                      <td data-label="Type / Reason">
+                        {locked ? (
+                          r.leaveType
+                        ) : (
+                          <>
+                            <select
+                              aria-label="Leave type"
+                              value={r.issues?.leaveType ? "" : r.leaveType}
+                              onChange={(e) =>
+                                change(
+                                  {
+                                    leaveType: e.target
+                                      .value as Fields["leaveType"],
+                                  },
+                                  "leaveType",
+                                )
+                              }
+                            >
+                              {r.issues?.leaveType && (
+                                <option value="">Choose type</option>
+                              )}
+                              <option>Annual</option>
+                              <option>Emergency</option>
+                            </select>
+                            {r.issues?.leaveType && (
+                              <small className={styles.warn}>
+                                {r.issues.leaveType}
+                              </small>
+                            )}
+                          </>
+                        )}
+                        {cell("reason", "Reason")}
+                      </td>
                       <td data-label="Status">
                         <span className={styles.badge}>{alert.label}</span>
                         {!locked && meta && <small>Editing</small>}
-                        {locked && r.rejoin && (
-                          <small>{display(r.rejoin)}</small>
-                        )}
+                        {cell("leaveStatus", "Status")}
+                      </td>
+                      <td data-label="Rejoin">
+                        {cell("rejoin", "Actual rejoining date", true)}
+                      </td>
+                      <td data-label="Remarks">
+                        {cell("remarks", "Remarks", false)}
                       </td>
                       <td data-label="Actions">
                         <div className={styles.actions}>
@@ -821,17 +843,8 @@ function Sheet({
                     </tr>
                     {show && (
                       <tr>
-                        <td colSpan={6} className={styles.detail}>
+                        <td colSpan={13} className={styles.detail}>
                           <div className={styles.fields}>
-                            {cell("area", "Area of work")}
-                            {cell("designation", "Designation")}
-                            {cell("joined", "Joining date", true)}
-                            {cell("mobile", "Mobile number")}
-                            {cell("reason", "Reason")}
-                            {cell("leaveStatus", "Status")}
-                            {cell("rejoin", "Actual rejoining date", true)}
-                            {cell("remarks", "Remarks")}
-
                             <div>
                               <strong>Entered by</strong>
                               {meta ? (
