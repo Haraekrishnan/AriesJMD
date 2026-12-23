@@ -1,12 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
-import { onValue, push, ref, set } from "firebase/database";
+import { onValue, push, ref, set, runTransaction } from "firebase/database";
 import { rtdb } from "@/lib/rtdb";
 import { useAuth } from "@/contexts/auth-provider";
 import { useEhs } from "@/contexts/ehs-provider";
 import { canReopen } from "@/lib/case-decision";
 import { caseDocuments, displayDate } from "@/lib/ehs-records";
-import { libraryEntry } from "@/lib/safety-library";
+import CaseRegister from "./CaseRegister";
+import {
+  libraryEntry,
+  canDeleteLibraryEntry,
+  matchesLibraryEntry,
+} from "@/lib/safety-library";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +19,14 @@ import {
   DialogHeader,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { ExternalLink, Download, Plus, FolderOpen } from "lucide-react";
+import {
+  ExternalLink,
+  Download,
+  Plus,
+  FolderOpen,
+  Trash2,
+  ChevronRight,
+} from "lucide-react";
 import Link from "next/link";
 
 type Entry = ReturnType<typeof libraryEntry> & {
@@ -33,6 +45,48 @@ export default function SafetyLibrary() {
   const { user } = useAuth(),
     { observations } = useEhs();
   const allowed = !!user && canReopen(user.role);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [deleting, setDeleting] = useState<Entry | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  async function confirmDelete() {
+    if (!deleting || busy || !canDeleteLibraryEntry(user, deleting.by)) return;
+    setBusy(true);
+    setDeleteError("");
+    setNotice("");
+    try {
+      const result = await runTransaction(
+        ref(rtdb, path + "/" + deleting.id),
+        (current) => {
+          if (
+            !matchesLibraryEntry(current, deleting) ||
+            !canDeleteLibraryEntry(user, current.by)
+          )
+            return;
+          return null;
+        },
+        { applyLocally: false },
+      );
+      if (!result.committed)
+        throw Error(
+          "This document changed or was removed. Close this dialog and check the latest list.",
+        );
+      if (
+        filter === deleting.category &&
+        !docs.some((d) => d.id !== deleting.id && d.category === filter)
+      )
+        setFilter("");
+      setDeleting(null);
+      setNotice("Document link removed from the Safety Library.");
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : "Could not remove the link. Please retry.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   const [docs, setDocs] = useState<Entry[]>([]),
     [loading, setLoading] = useState(true),
     [loadError, setLoadError] = useState(false);
@@ -141,24 +195,79 @@ export default function SafetyLibrary() {
           )}
         </div>
       </header>
-      <Link
-        href="/ehs/documents/register"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex flex-wrap items-center gap-4 rounded-xl border border-blue-200 bg-blue-50 p-5 text-blue-900"
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setRegisterOpen(true)}
+        className="flex w-full flex-wrap items-center gap-4 rounded-xl border border-blue-200 bg-blue-50 p-5 text-left text-blue-900 hover:bg-blue-100"
       >
         <FolderOpen size={26} />
-        <div className="flex-1">
+        <span className="flex-1">
           <strong>Case document register</strong>
-          <p className="text-sm">
+          <span className="block text-sm">
             {caseDocuments(observations).length} attachments from observation
             stages
-          </p>
-        </div>
-        <span className={secondary}>
-          Open register <ExternalLink size={16} />
+          </span>
         </span>
-      </Link>
+        <span className={secondary}>
+          Open register <ChevronRight size={16} />
+        </span>
+      </button>
+      <Dialog open={registerOpen} onOpenChange={setRegisterOpen}>
+        <DialogContent className="ehs-portal max-h-[92dvh] w-[96vw] max-w-7xl grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b bg-white p-4 pr-12 text-left">
+            <DialogTitle>Case document register</DialogTitle>
+            <DialogDescription>
+              Search case attachments by document or CAPA ID and filter by stage
+              or site.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 min-w-0 overflow-auto bg-slate-50">
+            <CaseRegister embedded />
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!deleting}
+        onOpenChange={(v) => {
+          if (!v && !busy) setDeleting(null);
+        }}
+      >
+        <DialogContent className="w-[94vw]">
+          <DialogHeader>
+            <DialogTitle>Delete library link?</DialogTitle>
+            <DialogDescription className="break-words">
+              Remove “{deleting?.name}” from {deleting?.category} for everyone?
+              The original file and case attachments will stay in place.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && (
+            <p role="alert" className="text-sm text-red-700">
+              {deleteError}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              className={secondary}
+              disabled={busy}
+              onClick={() => setDeleting(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              disabled={
+                busy || !deleting || !canDeleteLibraryEntry(user, deleting.by)
+              }
+              onClick={confirmDelete}
+            >
+              {busy ? "Removing…" : "Delete link"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <section className="rounded-xl border bg-white">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
           <h2 className="font-semibold">
@@ -242,6 +351,20 @@ export default function SafetyLibrary() {
                   <Download size={14} />
                   Download
                 </a>
+                {canDeleteLibraryEntry(user, d.by) && (
+                  <button
+                    type="button"
+                    aria-label={"Delete " + d.name}
+                    className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-700 hover:bg-red-50"
+                    onClick={() => {
+                      setDeleteError("");
+                      setDeleting(d);
+                    }}
+                  >
+                    <Trash2 size={15} />
+                    Delete
+                  </button>
+                )}
               </li>
             ))}
           </ul>

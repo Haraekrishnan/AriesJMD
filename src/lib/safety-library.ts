@@ -38,3 +38,30 @@ export function libraryEntry(name: string, category: string, link: string) {
     throw Error("Use an HTTPS link without embedded credentials.");
   return { name, category, url: url.href };
 }
+
+export function canDeleteLibraryEntry(
+  actor: { id: string; role: string } | null | undefined,
+  by: string,
+) {
+  return !!actor?.id && (actor.role === "Admin" || actor.id === by);
+}
+
+export function matchesLibraryEntry(
+  current: unknown,
+  entry: ReturnType<typeof libraryEntry> & { by: string; createdAt: string },
+) {
+  if (!current || typeof current !== "object") return false;
+  const row = current as typeof entry;
+  try {
+    const normalized = libraryEntry(row.name, row.category, row.url);
+    return (
+      row.by === entry.by &&
+      new Date(row.createdAt).toISOString() === entry.createdAt &&
+      normalized.name === entry.name &&
+      normalized.category === entry.category &&
+      normalized.url === entry.url
+    );
+  } catch {
+    return false;
+  }
+}

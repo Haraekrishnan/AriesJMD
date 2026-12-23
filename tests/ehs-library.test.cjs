@@ -55,3 +55,17 @@ test('split writes fresh independent workflows and parent history in one update'
  assert.ok(!children[0].activities.old&&!children[0].revisions);
  assert.ok(Object.keys(writes[0]).some(k=>k.startsWith('parent/activities/')));
 });
+test('library delete is limited to admin or link creator',()=>{
+ const {canDeleteLibraryEntry:can}=require('../src/lib/safety-library.ts');
+ assert.equal(can(null,'a'),false);
+ assert.equal(can({id:'b',role:'Admin'},'a'),true);
+ assert.equal(can({id:'a',role:'Senior Safety Supervisor'},'a'),true);
+ assert.equal(can({id:'b',role:'Project Coordinator'},'a'),false);
+});
+test('reject deletion when the selected link has changed or disappeared',()=>{
+ const {matchesLibraryEntry:matches}=require('../src/lib/safety-library.ts');
+ const entry={by:'a',name:'Sample',url:'https://example.org/form',category:'Form',createdAt:new Date().toISOString()};
+ assert.ok(matches(entry,entry));
+ assert.ok(!matches(null,entry));
+ for(const field of Object.keys(entry))assert.ok(!matches({...entry,[field]:'changed'},entry));
+});
