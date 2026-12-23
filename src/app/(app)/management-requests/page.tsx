@@ -1,6 +1,7 @@
 
 'use client';
 
+import {usePageTab} from '@/hooks/use-page-tab';
 import { useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-provider';
 import { useGeneral } from '@/contexts/general-provider';
@@ -12,6 +13,7 @@ import ManagementRequestList from '@/components/requests/ManagementRequestList';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function ManagementRequestsPage() {
+    const pageTab=usePageTab('active','archived');
     const { user, can } = useAuth();
     const { managementRequests = [] } = useGeneral();
     const [isNewRequestOpen, setIsNewRequestOpen] = useState(false);
@@ -68,7 +70,7 @@ export default function ManagementRequestsPage() {
                     <CardDescription>Manage communications sent to you or by you.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Tabs defaultValue="active">
+                    <Tabs {...pageTab}>
                         <TabsList>
                             <TabsTrigger value="active">Active ({activeRequests.length})</TabsTrigger>
                             <TabsTrigger value="archived">Archived ({archivedRequests.length})</TabsTrigger>

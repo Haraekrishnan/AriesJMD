@@ -60,7 +60,7 @@ export default function AccountPage() {
   const [userSearch, setUserSearch] = useState('');
   const [activeSection, setActiveSection] = useState('profile');
   useEffect(() => {
-    const followSection = () => { if (window.location.hash === '#unlocks') setActiveSection('unlocks'); };
+    const followSection = () => { setActiveSection(window.location.hash.slice(1)||'profile'); };
     followSection();
     window.addEventListener('hashchange', followSection);
     return () => window.removeEventListener('hashchange', followSection);

@@ -1,5 +1,6 @@
 'use client';
 
+import {usePageTab} from '@/hooks/use-page-tab';
 import pageStyles from '@/components/purchase-register/purchase-page.module.css';
 import styles from '@/components/purchase-register/purchase-entry.module.css';
 import { useState, useMemo } from 'react';
@@ -23,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export default function PurchasesPage() {
+    const pageTab=usePageTab('quotations','register');
     const { can, vendors, purchaseRegisters, quotations } = usePurchase();
     const { users } = useAuth();
     
@@ -193,7 +195,7 @@ export default function PurchasesPage() {
                 <div><span className={pageStyles.statIcon} data-tone="green"><ShoppingCart /></span><div><p>Purchases</p><strong>{filteredPurchases.length}</strong><small>Current filters</small></div></div>
                 <div><span className={pageStyles.statIcon} data-tone="purple"><FileText /></span><div><p>Price comparisons</p><strong>{filteredQuotations.length}</strong><small>Current filters</small></div></div>
             </div>
-            <Tabs defaultValue="quotations" className={pageStyles.workspace}>
+            <Tabs {...pageTab} className={pageStyles.workspace}>
                 <TabsList className={pageStyles.tabs}>
                     <TabsTrigger value="register">Purchase Register ({filteredPurchases.length})</TabsTrigger>
                     <TabsTrigger value="quotations">Price Comparison ({filteredQuotations.length})</TabsTrigger>

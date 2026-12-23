@@ -821,7 +821,7 @@ export default function ManpowerProfileDialog({ isOpen, setIsOpen, profile }: Ma
                                           <TableCell>{leave.rejoinedDate ? format(new Date(leave.rejoinedDate), 'dd-MM-yyyy') : 'N/A'}</TableCell>
                                           {user?.role === 'Admin' && (
                                               <TableCell className="text-right">
-                                                  <AlertDialog>
+                                                  {'register' in leave ? <span>Locked · Leave register</span> : <AlertDialog>
                                                         <Button type="button" variant="ghost" size="icon" className="h-7 w-7"><Edit className="h-4 w-4"/></Button>
                                                         <AlertDialogTrigger asChild>
                                                           <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive"><Trash2 className="h-4 w-4"/></Button>
@@ -836,7 +836,7 @@ export default function ManpowerProfileDialog({ isOpen, setIsOpen, profile }: Ma
                                                               <AlertDialogAction onClick={() => handleDeleteLeave(leave.id)}>Delete</AlertDialogAction>
                                                           </AlertDialogFooter>
                                                         </AlertDialogContent>
-                                                  </AlertDialog>
+                                                  </AlertDialog>}
                                               </TableCell>
                                           )}
                                       </TableRow>

@@ -1,4 +1,7 @@
 'use client';
+import {ref,update} from 'firebase/database';
+import {rtdb} from '@/lib/rtdb';
+import {canManageLeave} from '@/lib/leave-register';
 import Link from 'next/link';
 import { manpowerDuplicateGroups } from '@/components/manpower/manpower-duplicates';
 import { useState, useMemo } from 'react';
@@ -35,7 +38,7 @@ import EmployeeCodeRegisterDialog from '@/components/manpower/EmployeeCodeRegist
 
 export default function ManpowerListPage() {
     const { user, can } = useAuth();
-    const { manpowerProfiles, confirmManpowerLeave, cancelManpowerLeave, updateManpowerProfile } = useManpower();
+    const { manpowerProfiles, confirmManpowerLeave, cancelManpowerLeave } = useManpower();
     const { projects } = useGeneral();
     const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
     const [isLeaveDialogOpen, setIsLeaveDialogOpen] = useState(false);
@@ -68,7 +71,7 @@ export default function ManpowerListPage() {
         return manpowerProfiles.flatMap(p => {
             const historyArray = Array.isArray(p.leaveHistory) ? p.leaveHistory : Object.values(p.leaveHistory || {});
             return historyArray
-                .filter(l => l && l.leaveStartDate && p.status === 'Working' && (isToday(parseISO(l.leaveStartDate)) || isPast(parseISO(l.leaveStartDate))) && !l.rejoinedDate && !l.leaveEndDate)
+                .filter(l => l && !('status' in l && l.status==='Cancelled') && l.leaveStartDate && p.status === 'Working' && (isToday(parseISO(l.leaveStartDate)) || isPast(parseISO(l.leaveStartDate))) && !l.rejoinedDate && !l.leaveEndDate)
                 .map(l => ({ profile: p, leave: l }));
         });
     }, [manpowerProfiles]);
@@ -82,7 +85,7 @@ export default function ManpowerListPage() {
             const historyArray = Array.isArray(p.leaveHistory) ? p.leaveHistory : Object.values(p.leaveHistory || {});
             return historyArray
                 .filter(l => {
-                    if(!l || !l.leaveStartDate) return false;
+                    if(!l || ('status' in l && l.status==='Cancelled') || !l.leaveStartDate) return false;
                     const leaveStartDate = parseISO(l.leaveStartDate);
                     return !l.rejoinedDate && !l.leaveEndDate && isWithinInterval(leaveStartDate, { start: now, end: thirtyDaysFromNow });
                 })
@@ -102,7 +105,7 @@ export default function ManpowerListPage() {
             const historyArray = Array.isArray(p.leaveHistory) ? p.leaveHistory : Object.values(p.leaveHistory || {});
             return historyArray
                 .filter(l => {
-                    if (!l || p.status !== 'On Leave' || l.rejoinedDate || !l.plannedEndDate) {
+                    if (!l || l.leaveEndDate || ('status' in l && l.status==='Cancelled') || p.status !== 'On Leave' || l.rejoinedDate || !l.plannedEndDate) {
                         return false;
                     }
                     return isPast(parseISO(l.plannedEndDate));
@@ -210,15 +213,8 @@ export default function ManpowerListPage() {
     };
 
     const handleMarkAsLeft = (profile: ManpowerProfile, leave: LeaveRecord) => {
-        const historyArray = Array.isArray(profile.leaveHistory) ? profile.leaveHistory : Object.values(profile.leaveHistory || {});
-        const updatedProfile = { 
-            ...profile, 
-            status: 'Left the Project' as const,
-            leaveHistory: historyArray.map(l => 
-                l.id === leave.id ? { ...l, leaveEndDate: new Date().toISOString() } : l
-            )
-        };
-        updateManpowerProfile(updatedProfile);
+        const key=Object.entries(profile.leaveHistory||{}).find(([,l])=>l?.id===leave.id)?.[0];
+        if(key)void update(ref(rtdb,'manpowerProfiles/'+profile.id),{status:'Left the Project',['leaveHistory/'+key+'/leaveEndDate']:new Date().toISOString()});
     };
 
     const handleExtendLeave = (profile: ManpowerProfile, leave: LeaveRecord) => {
@@ -253,6 +249,7 @@ export default function ManpowerListPage() {
                     <p className="text-muted-foreground">Manage manpower profiles and documentation.</p>
                 </div>
                 <div className={styles.toolbar}>
+                    {canManageLeave(user?.role)&&<Button variant="outline" asChild><Link href="/manpower-list/leave-register">Leave Register</Link></Button>}
                     {can.view_recruitment_sheet && <Button variant="outline" asChild><Link href="/manpower-list/recruitment"><Book className="mr-2 h-4 w-4"/>Recruitment Sheet</Link></Button>}
                     <ManpowerReportDownloads profiles={filteredProfiles} />
                     {can.manage_manpower_list && (
@@ -305,7 +302,7 @@ export default function ManpowerListPage() {
                                     <span className="font-semibold">{profile.name}'s</span> leave was planned to end on <span className="font-medium">{format(parseISO(leave.plannedEndDate!), 'dd-MM-yyyy')}</span>.
                                 </p>
                                 <div className="flex gap-2 flex-shrink-0">
-                                    <Button size="sm" variant="outline" onClick={() => handleExtendLeave(profile, leave)}>Extend Leave</Button>
+                                    {'register' in leave ? canManageLeave(user?.role)&&<Button asChild size="sm" variant="outline"><Link href="/manpower-list/leave-register">Open leave register</Link></Button> : <Button size="sm" variant="outline" onClick={() => handleExtendLeave(profile, leave)}>Extend Leave</Button>}
                                     <AlertDialog>
                                         <AlertDialogTrigger asChild><Button size="sm" variant="destructive">Left Project</Button></AlertDialogTrigger>
                                         <AlertDialogContent>
@@ -369,8 +366,8 @@ export default function ManpowerListPage() {
                                     <span className="font-semibold">{profile.name}</span> is scheduled for {leave.leaveType} leave from <span className="font-medium">{format(parseISO(leave.leaveStartDate), 'dd MMM, yyyy')}</span>.
                                 </p>
                                 <div className="flex gap-2 flex-shrink-0">
-                                    <Button size="sm" variant="default" onClick={() => confirmManpowerLeave(profile.id, leave.id)}><CheckCircle className="mr-2 h-4 w-4" /> Confirm</Button>
-                                    <Button size="sm" variant="outline" onClick={() => handleEdit(profile)}><Pencil className="mr-2 h-4 w-4" /> Modify</Button>
+                                    <Button size="sm" variant="default" disabled={"register" in leave && !isToday(parseISO(leave.leaveStartDate)) && !isPast(parseISO(leave.leaveStartDate))} onClick={() => confirmManpowerLeave(profile.id, leave.id)}><CheckCircle className="mr-2 h-4 w-4" /> Confirm</Button>
+                                    {'register' in leave ? canManageLeave(user?.role)&&<Button asChild size="sm" variant="outline"><Link href="/manpower-list/leave-register">Open leave register</Link></Button> : <Button size="sm" variant="outline" onClick={() => handleEdit(profile)}><Pencil className="mr-2 h-4 w-4" /> Modify</Button>}
                                     <AlertDialog>
                                         <AlertDialogTrigger asChild>
                                             <Button size="sm" variant="destructive"><XCircle className="mr-2 h-4 w-4" /> Cancel</Button>

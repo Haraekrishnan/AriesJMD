@@ -68,6 +68,11 @@ export default function JobProgressPage() {
   const [jmsView, setJmsView] = useState<'board' | 'list'>('list');
   const [timesheetView, setTimesheetView] = useState<'board' | 'list'>('list');
   const [activeTab, setActiveTab] = useState('jms');
+  useEffect(()=>{
+    const sync=()=>{const tab=window.location.hash.slice(1);if(['timesheets','documents','jms'].includes(tab))setActiveTab(tab)};
+    sync();window.addEventListener('hashchange',sync);
+    return ()=>window.removeEventListener('hashchange',sync);
+  },[]);
 
   const assignableUsers = useMemo(() => {
     return jmsAssignees(users);

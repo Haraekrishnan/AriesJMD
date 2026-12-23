@@ -1,0 +1,131 @@
+.page {
+  padding: clamp(8px, 1.5vw, 24px);
+  font-size: 14px;
+  color: #132c49;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  flex-wrap: wrap;
+}
+.page button,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #d3dfec;
+  border-radius: 7px;
+  padding: 8px 11px;
+  background: white;
+  font-weight: 500;
+}
+.page button:hover,
+.page button[aria-pressed="true"] {
+  background: #eaf3ff;
+  color: #124bb3;
+}
+.page .primary,
+.primary,
+.page .primary:hover {
+  background: #195cd6;
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.page input,
+.page select {
+  border: 1px solid #d3dfec;
+  padding: 8px;
+  border-radius: 5px;
+  min-height: 36px;
+  width: 100%;
+  background: white;
+}
+.page input:focus,
+.page select:focus {
+  outline: 2px solid #387bff;
+}
+.bar input {
+  max-width: 320px;
+}
+.scroll {
+  overflow: auto;
+  max-height: 65dvh;
+}
+.page table {
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.page td,
+.page th {
+  padding: 7px;
+  border-right: 1px solid #dce6f1;
+  border-bottom: 1px solid #dce6f1;
+  overflow-wrap: anywhere;
+  background: white;
+}
+.page th {
+  position: sticky;
+  top: 0;
+  background: #193a62 !important;
+  color: white;
+  z-index: 3;
+  padding: 12px 8px;
+  white-space: nowrap;
+}
+.page tr:nth-child(even) td {
+  background: #f7faff;
+}
+.page td:nth-child(2) {
+  min-width: 240px;
+  font-weight: 600;
+}
+.page td:nth-child(3) {
+  min-width: 132px;
+}
+.page td:nth-child(4),
+.page td:nth-child(5) {
+  min-width: 146px;
+}
+.page td:nth-child(6) {
+  min-width: 88px;
+}
+.page td:nth-child(7) {
+  min-width: 190px;
+  max-width: 320px;
+}
+.page td:nth-child(8),
+.page td:nth-child(9) {
+  min-width: 165px;
+}
+.page small {
+  display: block;
+  color: #526680;
+  white-space: nowrap;
+}
+.page button.history {
+  border: none;
+  background: none;
+  color: #1850ab;
+  text-align: left;
+  padding: 0;
+}
+@media (min-width: 800px) {
+  .page tr > :nth-child(2) {
+    position: sticky;
+    left: 0;
+    box-shadow: 2px 0 4px #18385810;
+  }
+  .page tr > :last-child {
+    position: sticky;
+    right: 0;
+    box-shadow: -2px 0 4px #18385810;
+  }
+}

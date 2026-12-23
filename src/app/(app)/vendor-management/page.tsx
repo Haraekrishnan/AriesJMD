@@ -1,5 +1,6 @@
 'use client';
 
+import {usePageTab} from '@/hooks/use-page-tab';
 import { useState, useMemo } from 'react';
 import { usePurchase } from '@/contexts/purchase-provider';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import AddPurchaseLedgerDialog from '@/components/vendor-management/AddPurchaseL
 
 
 export default function VendorManagementPage() {
+    const pageTab=usePageTab('payments','vendors');
     const { vendors, payments, can, pendingPaymentApprovalCount } = usePurchase();
     const [searchTerm, setSearchTerm] = useState('');
     const [isAddVendorOpen, setIsAddVendorOpen] = useState(false);
@@ -132,7 +134,7 @@ export default function VendorManagementPage() {
                 description="Sum of all payments matching the current filter"
             />
 
-            <Tabs defaultValue="payments" className="w-full">
+            <Tabs {...pageTab} className="w-full">
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="payments" className="flex items-center gap-2">
                         Payments Ledger

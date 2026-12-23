@@ -1,5 +1,5 @@
 'use client';
-import { PageFinder, area } from './page-finder';
+import { PageFinder, area, useNestedPages } from './page-finder';
 
 import { myRequestLists } from '@/components/requests/request-summary';
 import { useEhs } from '@/contexts/ehs-provider';
@@ -156,7 +156,8 @@ export function AppSidebar({onLinkClick}: {onLinkClick?: () => void} = {}) {
   ], [can, notificationCounts, observationActionCount, jobProgress, user]);
 
   const query = search.trim().toLowerCase();
-  const filtered = navItems.filter(item => item.show && (!query || (item.label + ' ' + area(item.href)).toLowerCase().includes(query)));
+  const nested=useNestedPages();
+  const filtered = [...navItems,...(onLinkClick&&query?nested.map(i=>({...i,show:true,notificationCount:0})):[])].filter(item => item.show && (!query || (item.label + ' ' + area(item.href)).toLowerCase().includes(query)));
   const navigation = <>
       <ScrollArea className="min-h-0 flex-1 px-2">
           {!filtered.length && <p role="status" className="p-4 text-sm text-slate-200">No matching pages</p>}
@@ -169,7 +170,7 @@ export function AppSidebar({onLinkClick}: {onLinkClick?: () => void} = {}) {
                     variant={pathname.startsWith(item.href) ? 'secondary' : 'ghost'}
                     className="portal-nav-link w-full justify-start"
                     >
-                    <Link onClick={onLinkClick} aria-current={pathname.startsWith(item.href) ? 'page' : undefined} href={item.href === '/ehs' ? '/ehs?entry=notifications' : item.href === '/account' && notificationCounts.unlocks ? '/account#unlocks' : item.href} className="flex items-center justify-between w-full">
+                    <Link onClick={e=>{if(item.href.includes('#')&&pathname===item.href.split('#')[0]){e.preventDefault();location.hash=item.href.split('#')[1];window.dispatchEvent(new Event('hashchange'))}onLinkClick?.()}} aria-current={pathname.startsWith(item.href) ? 'page' : undefined} href={item.href === '/ehs' ? '/ehs?entry=notifications' : item.href === '/account' && notificationCounts.unlocks ? '/account#unlocks' : item.href} className="flex items-center justify-between w-full">
                         <div className="flex items-center gap-3">
                         <item.icon className="h-5 w-5" />
                         <span>{item.label}</span>

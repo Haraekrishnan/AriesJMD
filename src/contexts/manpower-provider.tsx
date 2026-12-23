@@ -130,8 +130,14 @@ export function ManpowerProvider({ children }: { children: ReactNode }) {
     };
 
     const updateManpowerProfile = (profile: ManpowerProfile) => {
-        const { id, ...data } = profile;
-        update(ref(rtdb, `manpowerProfiles/${id}`), data);
+        const { id, leaveHistory, ...data } = profile;
+        // Profile edits may append leave, but must never replace the register's history.
+        const patch:Record<string,unknown>={...data};
+        const existing=manpowerProfilesById[id]?.leaveHistory||{};
+        for(const [key,entry] of Object.entries(leaveHistory||{})){
+          if(entry && !('register' in entry) && !existing[key])patch['leaveHistory/'+key]=entry;
+        }
+        return update(ref(rtdb, 'manpowerProfiles/'+id), patch);
     };
     
     const addMultipleManpowerProfiles = useCallback((profilesData: any[]): number => {

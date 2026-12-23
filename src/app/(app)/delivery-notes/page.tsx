@@ -1,5 +1,6 @@
 'use client';
 
+import {usePageTab} from '@/hooks/use-page-tab';
 import { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/contexts/auth-provider';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +11,7 @@ import DeliveryNoteList from '@/components/delivery-notes/DeliveryNoteList';
 import CreateDeliveryNoteDialog from '@/components/delivery-notes/CreateDeliveryNoteDialog';
 
 export default function DeliveryNotesPage() {
+    const pageTab=usePageTab('outward','inward');
   const { can, user } = useAuth();
   const [isCreateOutwardOpen, setIsCreateOutwardOpen] = useState(false);
   const [isCreateInwardOpen, setIsCreateInwardOpen] = useState(false);
@@ -45,7 +47,7 @@ export default function DeliveryNotesPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="outward">
+      <Tabs {...pageTab}>
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="outward">Outward Delivery Notes</TabsTrigger>
           <TabsTrigger value="inward">Inward Delivery Notes</TabsTrigger>
