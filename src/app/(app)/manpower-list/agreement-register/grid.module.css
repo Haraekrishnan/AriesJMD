@@ -1,0 +1,119 @@
+.page {
+  padding: 16px;
+  color: #143252;
+  font-size: 13px;
+}
+.page a {
+  color: #1754b6;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.bar h1 {
+  font-size: 23px;
+  font-weight: 700;
+  margin-right: auto;
+}
+.page button,
+.bar input {
+  background: white;
+  border: 1px solid #ccdaed;
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+.bar button[aria-pressed="true"],
+.bar button:last-child {
+  background: #195fd3;
+  color: white;
+}
+.page button:disabled {
+  opacity: 0.55;
+}
+.page p {
+  margin: 8px 0;
+}
+.page p[role="status"] {
+  font-weight: 600;
+}
+.scroll {
+  overflow: auto;
+  max-height: 72vh;
+  border: 1px solid #cadaeb;
+  border-radius: 8px;
+  background: white;
+}
+.page table {
+  width: 100%;
+  min-width: 1290px;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 12px;
+}
+.page th,
+.page td {
+  padding: 5px;
+  border-right: 1px solid #ccdbea;
+  border-bottom: 1px solid #ccdbea;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.page th {
+  position: sticky;
+  top: 0;
+  background: #194771;
+  color: white;
+  z-index: 2;
+  padding: 10px 4px;
+}
+.page th:first-child {
+  width: 48px;
+}
+.page th:nth-child(2),
+.page th:nth-child(11) {
+  width: 14%;
+}
+.page th:nth-child(5) {
+  width: 11%;
+}
+.page th:nth-child(9),
+.page th:last-child {
+  width: 80px;
+}
+.page td:first-child {
+  background: #dff5ff;
+}
+.page td input {
+  padding: 5px 3px;
+  border: 1px solid #c6d7ec;
+  width: 100%;
+  border-radius: 3px;
+  background: #f8fbff;
+}
+.page td input:focus {
+  outline: 2px solid #196ae0;
+  background: white;
+}
+.page td button {
+  padding: 4px 7px;
+}
+.page small {
+  display: block;
+  color: #ae2530;
+}
+.page tr[data-status="Expired"] td:is(:nth-child(9), :nth-child(10)) {
+  background: #ffeded;
+  color: #aa1326;
+}
+.page tr[data-status="Expiring Soon"] td:is(:nth-child(9), :nth-child(10)) {
+  background: #e4f4ff;
+  color: #00619d;
+}
+.page tr[data-status="Active"] td:nth-child(10) {
+  background: #e2fbef;
+  color: #007042;
+}

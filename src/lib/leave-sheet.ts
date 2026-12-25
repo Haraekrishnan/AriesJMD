@@ -57,7 +57,7 @@ export function excelDate(value: string) {
   if (y.length !== 4 || d.length > 2) return "";
   return day(y + "-" + m.padStart(2, "0") + "-" + d.padStart(2, "0"));
 }
-function cells(text: string) {
+export function cells(text: string) {
   const out: string[][] = [];
   let line: string[] = [],
     cell = "",

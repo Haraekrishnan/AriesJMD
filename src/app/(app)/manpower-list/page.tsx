@@ -250,6 +250,7 @@ export default function ManpowerListPage() {
                 </div>
                 <div className={styles.toolbar}>
                     {canManageLeave(user?.role)&&<Button variant="outline" asChild><Link href="/manpower-list/leave-register">Leave Register</Link></Button>}
+                    {canManageLeave(user?.role)&&<Button variant="outline" asChild><Link href="/manpower-list/agreement-register">Agreement Register</Link></Button>}
                     {can.view_recruitment_sheet && <Button variant="outline" asChild><Link href="/manpower-list/recruitment"><Book className="mr-2 h-4 w-4"/>Recruitment Sheet</Link></Button>}
                     <ManpowerReportDownloads profiles={filteredProfiles} />
                     {can.manage_manpower_list && (

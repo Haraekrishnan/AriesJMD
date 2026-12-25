@@ -92,6 +92,7 @@ export function useNestedPages() {
     "Recruitment Sheet",
     !!can.view_recruitment_sheet,
   );
+  add("/manpower-list/agreement-register","Agreement Register",canManageLeave(user?.role));
   add(
     "/manpower-list/leave-register",
     "Leave Register",
