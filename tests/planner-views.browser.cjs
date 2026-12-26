@@ -84,13 +84,15 @@ let i=0;export const auth={},ref=()=>null,rtdb={},push=()=>({key:'new'+(++i)}),u
     assert.match(await team.nth(0).innerText(), /^All team members/);
     assert.equal(await team.nth(0).locator("span").first().textContent(), "7");
     assert.match(await team.nth(1).innerText(), /^Rinu Sam/);
-    assert.equal(await team.nth(1).getAttribute("aria-pressed"), "true");
+    assert.equal(await team.first().getAttribute("aria-pressed"), "true");
     assert.equal(
       await p
         .getByRole("button", { name: /Open work/ })
         .getAttribute("aria-pressed"),
       "true",
     );
+    assert.equal(await p.locator("tbody tr").count(), 7);
+    await team.nth(1).click();
     assert.equal(await p.locator("tbody tr").count(), 1);
     await team.first().click();
     assert.equal(await p.locator("tbody tr").count(), 7);
@@ -119,7 +121,7 @@ let i=0;export const auth={},ref=()=>null,rtdb={},push=()=>({key:'new'+(++i)}),u
     assert.equal(await p.evaluate(() => document.body.scrollWidth), 390);
     await p.getByRole("button", { name: "Register", exact: true }).click();
     await snap("mreg");
-    assert.equal(await team.nth(1).getAttribute("aria-pressed"), "true");
+    assert.equal(await team.first().getAttribute("aria-pressed"), "true");
     const tab = await browser.newPage();
     tab.setDefaultTimeout(4000);
     await tab.clock.setFixedTime(new Date("2026-12-23T06:00:00Z"));
@@ -131,24 +133,26 @@ let i=0;export const auth={},ref=()=>null,rtdb={},push=()=>({key:'new'+(++i)}),u
       content: bundle.outputFiles.find((x) => x.path.endsWith(".js")).text,
     });
     const teamButton = tab.getByRole("button", { name: "Team", exact: true });
-    const checkSelf = async () => {
+    const checkTeam = async () => {
       assert.equal(await teamButton.getAttribute("aria-expanded"), "true");
       const list = tab.locator("aside button");
       assert.equal(
         await list.first().locator("span").first().textContent(),
         "7",
       );
-      assert.equal(await list.nth(1).getAttribute("aria-pressed"), "true");
+      assert.equal(await list.first().getAttribute("aria-pressed"), "true");
       assert.equal(
         await list.nth(1).locator("span").first().textContent(),
         "0",
       );
+      assert.equal(await tab.locator("tbody tr").count(), 7);
+      await list.nth(1).click();
       await tab.getByText("No tasks match these filters.").waitFor();
     };
-    await checkSelf();
+    await checkTeam();
     await teamButton.click();
     await teamButton.click();
-    await checkSelf();
+    await checkTeam();
     console.log("passed");
   } finally {
     await browser.close();

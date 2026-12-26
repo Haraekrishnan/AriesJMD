@@ -172,9 +172,7 @@ export default function PlannerDashboard(props: Props) {
   }, [user?.id]);
   const [week, setWeek] = useState(false);
   const [memberSearch, findMember] = useState("");
-  const [member, setMember] = useState(
-    props.defaultTeam && user ? user.id : "all",
-  );
+  const [member, setMember] = useState("all");
 
   const [teamMode, setTeamMode] = useState(!!props.defaultTeam);
   const [calendarView, setCalendarView] = useState(false);
@@ -914,7 +912,7 @@ export default function PlannerDashboard(props: Props) {
               setCalendarView(false);
               if (props.scope === ALL_PLANNERS && !panel && user) {
                 setTeamMode(true);
-                setMember(user.id);
+                setMember("all");
                 findMember("");
               }
             }}
@@ -969,7 +967,7 @@ export default function PlannerDashboard(props: Props) {
                   aria-pressed={panel}
                   onClick={() => {
                     setTeamMode(!panel);
-                    setMember(!panel && user ? user.id : "all");
+                    setMember("all");
                     findMember("");
                     if (!panel) {
                       props.reviewTeam?.();
