@@ -16,9 +16,14 @@ export default function PlannerPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const defaultTeam =
+    !searchParams.get("userId") &&
+    !searchParams.get("task") &&
+    !searchParams.get("date");
+  const defaultScope = defaultTeam ? ALL_PLANNERS : "mine";
   const [selectedUserId, setSelectedUserId] = useState<string>(() => {
     const urlUserId = searchParams.get("userId");
-    return urlUserId || "mine";
+    return urlUserId || defaultScope;
   });
 
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(() => {
@@ -51,8 +56,8 @@ export default function PlannerPage() {
       ? selectedUserId
       : ALL_PLANNERS;
   useEffect(() => {
-    setSelectedUserId(searchParams.get("userId") || "mine");
-  }, [searchParams]);
+    setSelectedUserId(searchParams.get("userId") || defaultScope);
+  }, [searchParams, defaultScope]);
 
   const handleUserChange = (userId: string) => {
     setSelectedUserId(userId);
@@ -70,14 +75,12 @@ export default function PlannerPage() {
         </div>
       </div>
       <PlannerDashboard
+        key={user.id}
+        defaultTeam={defaultTeam}
         scope={safeSelectedUserId}
         chooseUser={handleUserChange}
         members={visibleUsers}
-        reviewTeam={
-          visibleUserIds.length > 1
-            ? () => handleUserChange(ALL_PLANNERS)
-            : undefined
-        }
+        reviewTeam={() => handleUserChange(ALL_PLANNERS)}
         selectedUserId={
           safeSelectedUserId === "mine" ? user.id : safeSelectedUserId
         }

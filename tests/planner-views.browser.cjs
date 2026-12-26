@@ -40,9 +40,9 @@ const plannerEvents=['DPR verification','Recruitment sheet','JMS submission','Le
 let comments={a:{id:'a',eventId:'t0',userId:'boss',date:'2026-12-15T10:24:00Z',text:'update the status'}};
 window.extra=()=>{comments={...comments,b:{...comments.a,id:'b',date:date+'T13:00:00Z',text:'Second reply'}};window.refresh(x=>x+1)};
 export const usePlanner=()=>{const [v,set]=React.useState(0);window.refresh=set;return {plannerEvents,dailyPlannerComments:[{day:date,id:date+'_u1',comments}],getExpandedPlannerEvents:(start,end,id)=>plannerEvents.filter(e=>e.userId===id).map(event=>({event,eventDate:new Date(date+"T12:00:00")}))}};
-const params=new URLSearchParams('userId=all&date=2026-12-23');
+const params=new URLSearchParams();
 export const useSearchParams=()=>params,useRouter=()=>({push:()=>{}});
-users[0].role='Admin';export const useAuth=()=>({users,user:users[0],getVisibleUsers:()=>users}),useToast=()=>({toast:()=>{}});
+users[0].role='Admin';export const useAuth=()=>({users:[users[2],users[1],users[0]],user:users[0],getVisibleUsers:()=>users}),useToast=()=>({toast:()=>{}});
 let i=0;export const auth={},ref=()=>null,rtdb={},push=()=>({key:'new'+(++i)}),update=async(_,changes)=>{if(window.fail)throw Error();window.saved=changes};
 `,
           }));
@@ -80,6 +80,21 @@ let i=0;export const auth={},ref=()=>null,rtdb={},push=()=>({key:'new'+(++i)}),u
       await p.waitForTimeout(100);
     };
     await snap("reg");
+    const team = p.locator("aside button");
+    assert.match(await team.nth(0).innerText(), /^All team members/);
+    assert.equal(await team.nth(0).locator("span").first().textContent(), "7");
+    assert.match(await team.nth(1).innerText(), /^Rinu Sam/);
+    assert.equal(await team.nth(1).getAttribute("aria-pressed"), "true");
+    assert.equal(
+      await p
+        .getByRole("button", { name: /Open work/ })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(await p.locator("tbody tr").count(), 1);
+    await team.first().click();
+    assert.equal(await p.locator("tbody tr").count(), 7);
+    await p.locator('nav[aria-label="Task lists"] button').first().click();
     assert.equal(await p.locator("tbody tr").count(), 9);
     await p.getByLabel("My tasks", { exact: true }).check();
     assert.equal(await p.locator("tbody tr").count(), 1);

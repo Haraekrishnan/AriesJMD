@@ -74,6 +74,7 @@ import styles from "./planner-dashboard.module.css";
 
 type Instance = { event: PlannerEvent; eventDate: Date };
 type Props = {
+  defaultTeam?: boolean;
   scope: string;
   chooseUser: (id: string) => void;
   members: { id: string; name: string }[];
@@ -121,7 +122,7 @@ export default function PlannerDashboard(props: Props) {
     addPlannerEventComment,
   } = usePlanner();
   const { toast } = useToast();
-  const [tab, setTab] = useState("All");
+  const [tab, setTab] = useState(props.defaultTeam ? "All Tasks" : "All");
   const [assignment, setAssignment] = useState("all");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
@@ -171,9 +172,11 @@ export default function PlannerDashboard(props: Props) {
   }, [user?.id]);
   const [week, setWeek] = useState(false);
   const [memberSearch, findMember] = useState("");
-  const [member, setMember] = useState("all");
+  const [member, setMember] = useState(
+    props.defaultTeam && user ? user.id : "all",
+  );
 
-  const [teamMode, setTeamMode] = useState(false);
+  const [teamMode, setTeamMode] = useState(!!props.defaultTeam);
   const [calendarView, setCalendarView] = useState(false);
   const [moreFilters, setMoreFilters] = useState(false);
   useEffect(() => {
@@ -873,8 +876,11 @@ export default function PlannerDashboard(props: Props) {
   }
   const members = [
     { id: "all", name: "All team members" },
-    ...props.members.filter((m) =>
-      m.name.toLowerCase().includes(memberSearch.toLowerCase()),
+    ...props.members.filter((m) => m.id === user?.id),
+    ...props.members.filter(
+      (m) =>
+        m.id !== user?.id &&
+        m.name.toLowerCase().includes(memberSearch.toLowerCase()),
     ),
   ];
   const pick = (date: Date) => {
