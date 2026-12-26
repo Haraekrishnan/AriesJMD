@@ -40,7 +40,7 @@ const plannerEvents=['DPR verification','Recruitment sheet','JMS submission','Le
 let comments={a:{id:'a',eventId:'t0',userId:'boss',date:'2026-12-15T10:24:00Z',text:'update the status'}};
 window.extra=()=>{comments={...comments,b:{...comments.a,id:'b',date:date+'T13:00:00Z',text:'Second reply'}};window.refresh(x=>x+1)};
 export const usePlanner=()=>{const [v,set]=React.useState(0);window.refresh=set;return {plannerEvents,dailyPlannerComments:[{day:date,id:date+'_u1',comments}],getExpandedPlannerEvents:(start,end,id)=>plannerEvents.filter(e=>e.userId===id).map(event=>({event,eventDate:new Date(date+"T12:00:00")}))}};
-const params=new URLSearchParams();
+const params=new URLSearchParams(window.testScope);if(window.testScope)plannerEvents[4].userId="u1";
 export const useSearchParams=()=>params,useRouter=()=>({push:()=>{}});
 users[0].role='Admin';export const useAuth=()=>({users:[users[2],users[1],users[0]],user:users[0],getVisibleUsers:()=>users}),useToast=()=>({toast:()=>{}});
 let i=0;export const auth={},ref=()=>null,rtdb={},push=()=>({key:'new'+(++i)}),update=async(_,changes)=>{if(window.fail)throw Error();window.saved=changes};
@@ -119,6 +119,36 @@ let i=0;export const auth={},ref=()=>null,rtdb={},push=()=>({key:'new'+(++i)}),u
     assert.equal(await p.evaluate(() => document.body.scrollWidth), 390);
     await p.getByRole("button", { name: "Register", exact: true }).click();
     await snap("mreg");
+    assert.equal(await team.nth(1).getAttribute("aria-pressed"), "true");
+    const tab = await browser.newPage();
+    tab.setDefaultTimeout(4000);
+    await tab.clock.setFixedTime(new Date("2026-12-23T06:00:00Z"));
+    await tab.setContent('<div id="root"></div>');
+    await tab.evaluate(() => {
+      window.testScope = "userId=all";
+    });
+    await tab.addScriptTag({
+      content: bundle.outputFiles.find((x) => x.path.endsWith(".js")).text,
+    });
+    const teamButton = tab.getByRole("button", { name: "Team", exact: true });
+    const checkSelf = async () => {
+      assert.equal(await teamButton.getAttribute("aria-expanded"), "true");
+      const list = tab.locator("aside button");
+      assert.equal(
+        await list.first().locator("span").first().textContent(),
+        "7",
+      );
+      assert.equal(await list.nth(1).getAttribute("aria-pressed"), "true");
+      assert.equal(
+        await list.nth(1).locator("span").first().textContent(),
+        "0",
+      );
+      await tab.getByText("No tasks match these filters.").waitFor();
+    };
+    await checkSelf();
+    await teamButton.click();
+    await teamButton.click();
+    await checkSelf();
     console.log("passed");
   } finally {
     await browser.close();

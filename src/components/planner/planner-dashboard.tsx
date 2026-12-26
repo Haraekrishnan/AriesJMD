@@ -910,7 +910,14 @@ export default function PlannerDashboard(props: Props) {
         <header className={styles.top}>
           <button
             aria-pressed={!calendarView}
-            onClick={() => setCalendarView(false)}
+            onClick={() => {
+              setCalendarView(false);
+              if (props.scope === ALL_PLANNERS && !panel && user) {
+                setTeamMode(true);
+                setMember(user.id);
+                findMember("");
+              }
+            }}
           >
             <List />
             Register
@@ -959,9 +966,11 @@ export default function PlannerDashboard(props: Props) {
               {!calendarView && (
                 <button
                   aria-expanded={panel}
+                  aria-pressed={panel}
                   onClick={() => {
                     setTeamMode(!panel);
-                    setMember("all");
+                    setMember(!panel && user ? user.id : "all");
+                    findMember("");
                     if (!panel) {
                       props.reviewTeam?.();
                       setAssignment("all");

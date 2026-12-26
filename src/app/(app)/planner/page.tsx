@@ -17,7 +17,8 @@ export default function PlannerPage() {
   const searchParams = useSearchParams();
 
   const defaultTeam =
-    !searchParams.get("userId") &&
+    (!searchParams.get("userId") ||
+      searchParams.get("userId") === ALL_PLANNERS) &&
     !searchParams.get("task") &&
     !searchParams.get("date");
   const defaultScope = defaultTeam ? ALL_PLANNERS : "mine";
