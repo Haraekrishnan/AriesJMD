@@ -6,7 +6,7 @@ stdin:{resolveDir:process.cwd(),loader:'jsx',contents:`
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import Panel from './src/components/planner/planner-dashboard';
-createRoot(document.getElementById('root')).render(<Panel selectedUserId="boss" visibleUserIds={["boss"]} currentMonth={new Date("2020-01-01")} setCurrentMonth={()=>{}} setSelectedDate={()=>{}}/>);`},
+createRoot(document.getElementById('root')).render(<Panel scope="mine" members={[]} chooseUser={()=>{}} selectedUserId="boss" visibleUserIds={["boss"]} currentMonth={new Date("2020-01-01")} setCurrentMonth={()=>{}} setSelectedDate={()=>{}}/>);`},
 plugins:[{name:'fake',setup(build){
 build.onResolve({filter:/^(next\/navigation|firebase\/database|@\/lib\/rtdb|@\/contexts\/(auth|planner)-provider|@\/hooks\/use-toast)$/},()=>({path:'fake',namespace:'fake'}));
 build.onLoad({filter:/.*/,namespace:'fake'},()=>({resolveDir:process.cwd(),contents:`
@@ -36,6 +36,7 @@ await p.getByRole('heading',{name:'Job Record Completion'}).waitFor();
 await p.getByRole('button',{name:'Delete task'}).click();
 await p.getByText('Permanently delete entire task?').waitFor();
 await click('Cancel');
+await click('Filters');
 await p.getByLabel('Task ID',{exact:true}).fill('t1');
 await click('View task');
 await p.getByText('Task unavailable or outside your access.').waitFor();
