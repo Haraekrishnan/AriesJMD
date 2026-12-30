@@ -86,16 +86,50 @@ export function applyCells(
   }
   return v;
 }
+
 export function range(text: string, col: number) {
-  const grid = cells(text);
-  const head = grid.findIndex(
-    (r) =>
-      r.some((c) => c.toLowerCase() === "employee name") &&
-      r.some((c) => c.toLowerCase() === "employee id"),
+  const grid = cells(text).filter((r) => r.some(Boolean));
+  const normalize = (value: string) =>
+    value.toLowerCase().replace(/[^a-z]/g, "");
+  const header = grid.findIndex(
+    (row) =>
+      row.some((c) => normalize(c) === "employeename") &&
+      row.some((c) => normalize(c) === "employeeid"),
   );
-  const rows = grid.slice(head + 1);
+  const rows = grid.slice(header + 1);
   if (!rows.length) throw Error("Copy at least one data row.");
-  return { rows, col: col === 1 && rows[0].length === 11 ? 0 : col };
+  const nameIndex =
+    header < 0
+      ? -1
+      : grid[header].findIndex((c) => normalize(c) === "employeename");
+  if (nameIndex === 1 || rows[0].length === 11) col = 0;
+  else if (nameIndex === 0 || (rows[0].length === 10 && col === 0)) col = 1;
+  if (
+    header >= 0 &&
+    rows.some((r) => r.length + col > 11 && r.slice(11 - col).every((c) => !c))
+  ) {
+    for (const row of rows)
+      if (row.slice(11 - col).every((c) => !c))
+        row.length = Math.min(row.length, 11 - col);
+  }
+  return { rows, col };
+}
+export function clipboardSheet(rows: string[][], today: Date) {
+  const quote = (s: string) => {
+    // Keep user-entered formulas as literal text in spreadsheet applications.
+    const text = /^\s*[=+@-]/.test(s) && !/^-[0-9]+$/.test(s) ? "'" + s : s;
+    return /["\r\n\t]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  };
+  return [
+    headers,
+    ...rows.map((row, i) => {
+      const v = calculate(row, today);
+      v[0] = String(i + 1);
+      return v;
+    }),
+  ]
+    .map((r) => r.map(quote).join("\t"))
+    .join("\r\n");
 }
 export function check(v: string[], people: Person[]) {
   if (!matchPerson(v, people)) return "Check employee name and ID";

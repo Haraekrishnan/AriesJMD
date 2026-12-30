@@ -79,3 +79,17 @@ test("Excel round trip", async () => {
   assert.equal(sheet.getCell("I3").value, 9);
   assert.equal(sheet.getCell("K3").value, "Sample");
 });
+
+test("copy all and paste full Excel worksheet with title, headers, blank rows and multiline remarks", () => {
+  const { clipboardSheet } = require("../src/lib/agreement-sheet.ts");
+  const sample = applyCells(empty(), 0, row, people, []);
+  sample[10] = 'Review "A"\nwith\tteam';
+  const text = clipboardSheet([sample, sample], today);
+  const pasted = range("JMD SITE\r\n" + text + "\r\n\t\t\r\n", 1);
+  assert.equal(pasted.col, 0);
+  assert.equal(pasted.rows.length, 2);
+  assert.equal(pasted.rows[1][0], "2");
+  assert.equal(pasted.rows[1][10], sample[10]);
+  assert.equal(pasted.rows[1][8], "9");
+  assert.equal(range(row.slice(1).join("\t"), 1).col, 1);
+});

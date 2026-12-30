@@ -186,7 +186,7 @@ export default function TpCertificationPage() {
   };
   const [filters, setFilters] = useState(initial);
   const [page, setPage] = useState(1);
-  const [size, setSize] = useState(10);
+  const [size, setSize] = useState(20);
   const [descending, setDescending] = useState(true);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [itemsOpen, setItemsOpen] = useState<string[]>([]);
@@ -579,7 +579,7 @@ export default function TpCertificationPage() {
                         <td>{done} / 6</td>
                         <td>{next[nextIndex] || "—"}</td>
                         <td className={styles.status} data-stage={stage}>
-                          {statuses[stage]}
+                          <span>{statuses[stage]}</span>
                         </td>
                         <td>
                           <div className={styles.links}>
@@ -908,7 +908,7 @@ export default function TpCertificationPage() {
                 setPage(1);
               }}
             >
-              {[10, 25, 50, 100].map((n) => (
+              {[10, 20, 25, 50, 100].map((n) => (
                 <option key={n}>{n}</option>
               ))}
             </select>

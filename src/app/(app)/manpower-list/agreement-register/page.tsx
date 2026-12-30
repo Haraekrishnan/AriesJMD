@@ -1,14 +1,28 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ref, runTransaction, serverTimestamp } from "firebase/database";
+import {
+  ref,
+  runTransaction,
+  serverTimestamp,
+  onValue,
+  getDatabase,
+  type Database,
+} from "firebase/database";
 import { rtdb } from "@/lib/rtdb";
+import { initializeApp, deleteApp } from "firebase/app";
+import {
+  initializeAuth,
+  inMemoryPersistence,
+  signInWithEmailAndPassword,
+} from "firebase/auth";
 import { useAuth } from "@/contexts/auth-provider";
 import { useManpower } from "@/contexts/manpower-provider";
 import { useGeneral } from "@/contexts/general-provider";
 import { canManageLeave } from "@/lib/leave-register";
 import {
   headers,
+  clipboardSheet,
   applyCells,
   calculate,
   check,
@@ -17,7 +31,7 @@ import {
   matchPerson,
   range,
   dateValue,
-  type Person,
+  type Entry,
 } from "@/lib/agreement-sheet";
 import css from "./grid.module.css";
 
@@ -34,9 +48,146 @@ export default function Page() {
   const { user } = useAuth();
   if (!user || !canManageLeave(user.role))
     return <p className="p-6">Agreement register access is restricted.</p>;
-  return <Register key={user.id} actor={user} />;
+  return <Access key={user.id + user.role} actor={user} />;
 }
-function Register({ actor }: { actor: { id: string; name: string } }) {
+
+type Agreements = Record<string, Record<string, Entry>>;
+function Access({
+  actor,
+}: {
+  actor: { id: string; name: string; role: string; email: string };
+}) {
+  const [session, setSession] = useState<{
+    db: Database;
+    uid: string;
+    data: Agreements;
+  } | null>(null);
+  const [error, fail] = useState("");
+  const [waiting, wait] = useState(false);
+  const [connection, connect] = useState<ReturnType<
+    typeof openConnection
+  > | null>(null);
+  useEffect(() => {
+    const c = openConnection();
+    connect(c);
+    return () => {
+      c.closed = true;
+      c.stop();
+      void deleteApp(c.app);
+    };
+  }, []);
+  function openConnection() {
+    const app = initializeApp(
+      rtdb.app.options,
+      "agreements-" + crypto.randomUUID(),
+    );
+    return {
+      app,
+      auth: initializeAuth(app, { persistence: inMemoryPersistence }),
+      closed: false,
+      stop: () => {},
+    };
+  }
+  if (session) return <Register actor={actor} session={session} />;
+  return (
+    <main className={css.page}>
+      <Link href="/manpower-list">← Manpower list</Link>
+      <form
+        className="mx-auto mt-10 max-w-md space-y-4 rounded-lg border bg-white p-6"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!connection || waiting) return;
+          const form = e.currentTarget;
+          const password = String(new FormData(form).get("password") || "");
+          form.reset();
+          wait(true);
+          fail("");
+          const denied = () => {
+            if (connection.closed) return;
+            connection.stop();
+            setSession(null);
+            wait(false);
+            fail(
+              "Access unavailable. Ask an administrator to check your Firebase sign-in and agreement access.",
+            );
+          };
+          try {
+            const { user } = await signInWithEmailAndPassword(
+              connection.auth,
+              actor.email,
+              password,
+            );
+            if (connection.closed) return;
+            const db = getDatabase(connection.app);
+            const off = onValue(
+              ref(db, "agreementAccess/" + user.uid),
+              (snap) => {
+                const grant = snap.val();
+                if (
+                  !user.emailVerified ||
+                  grant?.portalId !== actor.id ||
+                  grant?.role !== actor.role ||
+                  grant?.active !== true
+                ) {
+                  denied();
+                  return;
+                }
+                const stop = onValue(
+                  ref(db, "privateAgreements"),
+                  (snapshot) => {
+                    if (!connection.closed)
+                      setSession({
+                        db,
+                        uid: user.uid,
+                        data: snapshot.val() || {},
+                      });
+                  },
+                  denied,
+                );
+                const previous = connection.stop;
+                connection.stop = () => {
+                  previous();
+                  stop();
+                };
+              },
+              denied,
+            );
+            connection.stop = off;
+          } catch {
+            denied();
+          }
+        }}
+      >
+        <h1 className="text-xl font-semibold">Agreement Register</h1>
+        <p>
+          Sign in with your verified Firebase account for {actor.email}. Access
+          is limited to approved register users.
+        </p>
+        <label className="block">
+          Firebase password
+          <input
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            className="block w-full rounded border p-2"
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button disabled={!connection || waiting}>
+          {waiting ? "Checking access…" : "Open register"}
+        </button>
+      </form>
+    </main>
+  );
+}
+function Register({
+  actor,
+  session,
+}: {
+  actor: { id: string; name: string };
+  session: { db: Database; uid: string; data: Agreements };
+}) {
   const { manpowerProfiles: people } = useManpower();
   const { projects } = useGeneral();
   const [pending, set] = useState<Row[]>([]);
@@ -58,14 +209,15 @@ function Register({ actor }: { actor: { id: string; name: string } }) {
     if (pending.some(used)) window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [pending]);
-  const saved: Row[] = (people as Person[]).flatMap((p) =>
-    Object.entries(p.agreements || {}).map(([id, a]) => ({
-      id,
-      owner: p.id,
-      version: a.version,
-      v: a.values,
-      audit: a.by + " · " + new Date(a.at).toLocaleString(),
-    })),
+  const saved: Row[] = Object.entries(session.data).flatMap(
+    ([owner, entries]) =>
+      Object.entries(entries).map(([id, a]) => ({
+        id,
+        owner,
+        version: a.version,
+        v: a.values,
+        audit: a.by + " · " + new Date(a.at).toLocaleString(),
+      })),
   );
   const dirty = new Set(pending.map((r) => r.id));
   const visible = saved
@@ -80,35 +232,76 @@ function Register({ actor }: { actor: { id: string; name: string } }) {
   function replace(i: number, r: Row) {
     set((prev) => prev.map((x, k) => (k === i ? r : x)));
   }
-  function paste(e: React.ClipboardEvent<HTMLTableElement>) {
-    const el = (e.target as HTMLElement).closest("td");
-    if (!el || busy) return;
-    e.preventDefault();
-    const i = el.closest("tr")!.sectionRowIndex;
+
+  const copyRows = [
+    ...pending.filter(used),
+    ...saved.filter((r) => !dirty.has(r.id)),
+  ];
+  const sheetText = () =>
+    clipboardSheet(
+      copyRows.map((r) => r.v),
+      today,
+    );
+  async function copyAll() {
     try {
-      const { rows: data, col } = range(
-        e.clipboardData.getData("text/plain"),
-        el.cellIndex,
+      await navigator.clipboard.writeText(sheetText());
+      say(
+        "Copied " + copyRows.length + " rows with headers. Paste into Excel.",
       );
-      if (i >= pending.length || col > 10) throw Error("Select a draft cell.");
-      const next = pending.slice();
-      data.forEach((values, n) => {
-        const row = next[i + n] || blank();
-        if (row.owner && (col <= 2 || data.length > 1))
-          throw Error(
-            "Use new rows for bulk paste. Existing employee IDs stay fixed.",
-          );
-        next[i + n] = {
-          ...row,
-          v: applyCells(row.v, col, values, people, projects),
-        };
-      });
-      set(next);
-      say("Pasted " + data.length + " rows. Review and save changes.");
-    } catch (e) {
-      say((e as Error).message);
+    } catch {
+      say("Clipboard access blocked. Focus the table and press Ctrl+C.");
     }
   }
+  useEffect(() => {
+    function paste(e: ClipboardEvent) {
+      const target = e.target as HTMLElement;
+      const el = target.closest?.("td");
+      const text = e.clipboardData?.getData("text/plain");
+      if (
+        !text ||
+        busy ||
+        e.defaultPrevented ||
+        (!el &&
+          (!text.includes("\t") ||
+            target.closest?.("input,textarea,[contenteditable=true]")))
+      )
+        return;
+      e.preventDefault();
+      const index = el?.closest("tr")?.sectionRowIndex ?? -1;
+      try {
+        const { rows: data, col } = range(text, el?.cellIndex ?? 1);
+        const outside = index < 0 || index >= pending.length;
+        if (outside && (col > 1 || data[0].length < 7))
+          throw Error("Select an editable cell for a partial range.");
+        const next = pending.slice();
+        const i = outside ? 0 : index;
+        if (
+          (outside || ((col === 0 || col === 1) && data[0].length >= 10)) &&
+          next.slice(i, i + data.length).some(used)
+        ) {
+          // A whole sheet should never replace unsaved work.
+          next.splice(i, 0, ...data.map(blank));
+        }
+        data.forEach((values, n) => {
+          const row = next[i + n] || blank();
+          if (row.owner && (col <= 2 || data.length > 1))
+            throw Error(
+              "Use new rows for bulk paste. Existing employee IDs stay fixed.",
+            );
+          next[i + n] = {
+            ...row,
+            v: applyCells(row.v, col, values, people, projects),
+          };
+        });
+        set(next);
+        say("Pasted " + data.length + " rows. Review and save changes.");
+      } catch (e) {
+        say((e as Error).message);
+      }
+    }
+    window.addEventListener("paste", paste);
+    return () => window.removeEventListener("paste", paste);
+  });
   async function save() {
     const changes = pending.filter(used);
     const issues = changes.map((r) => check(r.v, people));
@@ -124,10 +317,9 @@ function Register({ actor }: { actor: { id: string; name: string } }) {
         if (row.owner && row.owner !== p.id)
           throw Error("Employee changed. Reload the register.");
         const result = await runTransaction(
-          ref(rtdb, "manpowerProfiles/" + p.id),
-          (current: Person | null) => {
-            if (!current) return current;
-            const entries = current.agreements || {};
+          ref(session.db, "privateAgreements/" + p.id),
+          (current: Record<string, Entry> | null) => {
+            const entries = current || {};
             if ((entries[row.id]?.version ?? 0) !== row.version) return;
             if (
               Object.entries(entries).some(
@@ -139,16 +331,14 @@ function Register({ actor }: { actor: { id: string; name: string } }) {
             )
               return;
             return {
-              ...current,
-              agreements: {
-                ...entries,
-                [row.id]: {
-                  values: row.v,
-                  version: row.version + 1,
-                  by: actor.name,
-                  userId: actor.id,
-                  at: serverTimestamp(),
-                },
+              ...entries,
+              [row.id]: {
+                values: row.v,
+                version: row.version + 1,
+                by: actor.name,
+                uid: session.uid,
+                userId: actor.id,
+                at: serverTimestamp(),
               },
             };
           },
@@ -192,12 +382,13 @@ function Register({ actor }: { actor: { id: string; name: string } }) {
   }
   return (
     <main className={css.page}>
-      <p role="alert" className="rounded border border-amber-300 bg-amber-50 p-3 text-amber-950">
-        Use sample data only. Do not enter real employee agreement details until database access is restricted.
-      </p>
+      <p>Restricted register · Signed in as {actor.name}</p>
       <Link href="/manpower-list">← Manpower list</Link>
       <div className={css.bar}>
         <h1>Agreement Register</h1>
+        <button disabled={!copyRows.length} onClick={copyAll}>
+          Copy all to Excel
+        </button>
         <button onClick={download}>Download Excel</button>
         {[1, 10].map((n) => (
           <button
@@ -243,9 +434,10 @@ function Register({ actor }: { actor: { id: string; name: string } }) {
         />
       </div>
       <p>
-        Paste Excel rows into Employee Name. Enter moves down and Tab moves
-        across. Expiring Soon includes the next 30 days. Save edits before
-        leaving.
+        Press Ctrl+V to paste Excel columns A–K with or without headers. For a
+        smaller range, select the starting cell. Copy all includes drafts and
+        saved rows across filters. Serial numbers, days and status are
+        recalculated.
       </p>
       <p role="status">{message}</p>
       {[1, 2].map((k) => (
@@ -259,7 +451,20 @@ function Register({ actor }: { actor: { id: string; name: string } }) {
       ))}
       <div className={css.scroll}>
         <table
-          onPaste={paste}
+          tabIndex={0}
+          aria-label="Agreement register"
+          onCopy={(e) => {
+            const target = e.target as HTMLInputElement;
+            if (
+              !copyRows.length ||
+              window.getSelection()?.toString() ||
+              target.tagName === "INPUT"
+            )
+              return;
+            e.preventDefault();
+            e.clipboardData.setData("text/plain", sheetText());
+            say("Copied all " + copyRows.length + " rows to the clipboard.");
+          }}
           onKeyDown={(e) => {
             const input = e.target as HTMLInputElement;
             if (
