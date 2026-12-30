@@ -17,7 +17,7 @@ export default memo(function JobRecordNameSearch({ onSearch }: {
     }, [text, onSearch]);
 
     return <Input
-        placeholder="Search by name..."
+        placeholder="Search name or EP number"
         className="pl-9 w-full sm:w-64"
         value={text}
         onChange={event => setText(event.target.value)}

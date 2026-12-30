@@ -47,6 +47,7 @@ export default function JobRecordSheet() {
     const { manpowerProfiles } = useManpower();
     const { jobRecords, saveJobRecord, savePlantOrder, jobRecordPlants, lockJobRecordSheet, unlockJobRecordSheet, deleteJobRecordPlant, carryForwardPlantAssignments } = usePlanner();
     const { projects, jobCodes, deleteJobCode } = useGeneral();
+    const [totalsOnly, setTotalsOnly] = useState(false);
     const sheetViewport = useRef<HTMLDivElement>(null);
     const [currentMonth, setCurrentMonth] = useState(startOfToday());
     const [isAddPlantOpen, setIsAddPlantOpen] = useState(false);
@@ -204,7 +205,7 @@ export default function JobRecordSheet() {
         if (!searchTerm) return groupedProfiles;
         const query = searchTerm.toLowerCase();
         return Object.fromEntries(Object.entries(groupedProfiles).map(([plant, profiles]) =>
-            [plant, profiles.filter(profile => profile.name.toLowerCase().includes(query))]
+            [plant, profiles.filter(profile => profile.name.toLowerCase().includes(query) || String(profile.epNumber || "").toLowerCase().includes(query))]
         ));
     }, [groupedProfiles, searchTerm]);
 
@@ -314,7 +315,7 @@ export default function JobRecordSheet() {
             const cellId = `${pId}-${d}-${t}`;
             const element = document.getElementById(cellId);
             element?.focus();
-            element?.select();
+            if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) element.select();
         };
 
         if (key === 'ArrowUp' && profileIndex > 0) {
@@ -946,22 +947,6 @@ export default function JobRecordSheet() {
                 {/* --- HEADER --- */}
                 <div className="p-4 border-b bg-card shrink-0 space-y-4">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                        <div className={styles.monthControls}>
-                            <Button aria-label="Previous month" variant="outline" size="icon" onClick={() => changeMonth(-1)} disabled={!canGoToPreviousMonth}>
-                                <ChevronLeft className="h-4 w-4" />
-                            </Button>
-                            <span className="text-lg font-semibold flex items-center gap-2">
-                                {format(currentMonth, 'MMMM yyyy')}
-                                {isCurrentSheetLocked && <Lock className="h-4 w-4 text-muted-foreground" />}
-                            </span>
-                            <Button variant="outline" size="icon" aria-label="Next month" onClick={() => changeMonth(1)} disabled={!canGoToNextMonth}>
-                                <ChevronRight className="h-4 w-4" />
-                            </Button>
-                            <div className={styles.search}>
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <JobRecordNameSearch onSearch={setSearchTerm} />
-                            </div>
-                        </div>
                         <div className={styles.actions}>
                             {canCarryForward && (
                                 <Button onClick={() => carryForwardPlantAssignments(currentMonth)} variant="outline" disabled={!isCurrentMonth || isCurrentSheetLocked}>
@@ -1031,28 +1016,55 @@ export default function JobRecordSheet() {
                     </div>
                 </div>
                 
-                <div className={styles.dayNavigation}><label htmlFor="job-record-jump-day">Go to day</label><select key={monthKey} id="job-record-jump-day" defaultValue="" onChange={e=>{const viewport=sheetViewport.current;const cell=viewport?.querySelector<HTMLElement>('[data-job-day="'+e.target.value+'"]');if(viewport&&cell){const pinned=window.matchMedia('(max-width: 767px)').matches?140:470;viewport.scrollTo({left:Math.max(0,cell.getBoundingClientRect().left-viewport.getBoundingClientRect().left+viewport.scrollLeft-pinned),behavior:'smooth'});}}}><option value="" disabled>Select date</option>{dayHeaders.map(day=><option key={day} value={day}>{day} {format(currentMonth,'MMM')}</option>)}</select><span>Swipe sideways for days and totals. Expand a row for overtime and comments.</span></div>
-                <div className={styles.viewport+" overflow-auto flex-1 relative"} ref={sheetViewport} tabIndex={0} role="region" aria-label="Job record attendance sheet, scroll for dates and totals">
-                    <Table className={styles.table+" min-w-full border-collapse"}>
+                <div className={styles.dayNavigation}>
+                    <div className={styles.monthControls}>
+                            <Button aria-label="Previous month" variant="outline" size="icon" onClick={() => changeMonth(-1)} disabled={!canGoToPreviousMonth}>
+                                <ChevronLeft className="h-4 w-4" />
+                            </Button>
+                            <span className="text-lg font-semibold flex items-center gap-2">
+                                {format(currentMonth, 'MMMM yyyy')}
+                                {isCurrentSheetLocked && <Lock className="h-4 w-4 text-muted-foreground" />}
+                            </span>
+                            <Button variant="outline" size="icon" aria-label="Next month" onClick={() => changeMonth(1)} disabled={!canGoToNextMonth}>
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                            <div className={styles.search}>
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <JobRecordNameSearch onSearch={setSearchTerm} />
+                            </div>
+                        </div>
+                        {!totalsOnly && <><label htmlFor="job-record-jump-day">Go to day</label><select key={monthKey} id="job-record-jump-day" defaultValue="" onChange={e=>{const viewport=sheetViewport.current;const cell=viewport?.querySelector<HTMLElement>('[data-job-day="'+e.target.value+'"]');if(viewport&&cell){const head=viewport.querySelector<HTMLElement>("[data-job-day]");const pinned=window.matchMedia('(max-width: 767px)').matches?140:head?head.getBoundingClientRect().left-viewport.getBoundingClientRect().left+viewport.scrollLeft:440;viewport.scrollTo({left:Math.max(0,cell.getBoundingClientRect().left-viewport.getBoundingClientRect().left+viewport.scrollLeft-pinned),behavior:'smooth'});}}}><option value="" disabled>Select date</option>{dayHeaders.map(day=><option key={day} value={day}>{day} {format(currentMonth,'MMM')}</option>)}</select></>}
+                    <div className={styles.switcher} role="group" aria-label="Sheet view">
+                        {['Daily attendance', 'Monthly totals'].map((label, index) =>
+                            <button type="button" key={label} aria-pressed={totalsOnly === Boolean(index)}
+                                onClick={() => { setTotalsOnly(Boolean(index)); sheetViewport.current?.scrollTo({left:0}); }}>
+                                {label}
+                            </button>)}
+                    </div>
+                </div>
+                <div className={styles.viewport+" overflow-auto flex-1 relative"} ref={sheetViewport} tabIndex={0} role="region" aria-label={totalsOnly ? "Monthly totals" : "Daily attendance"}>
+                    <Table data-totals={totalsOnly} className={styles.table+" min-w-full border-collapse"}>
                         <thead className="sticky top-0 z-30 bg-card">
                             <TableRow>
-                                <TableHead className="sticky left-0 bg-card z-30 border-r" style={{ minWidth: '120px', width: '120px' }}>S.No / Actions</TableHead>
+                                <TableHead className="sticky left-0 bg-card z-30 border-r" style={{ minWidth: '120px', width: '120px' }}>No.</TableHead>
                                 <TableHead className="sticky bg-card z-30 border-r" style={{ left: '120px', minWidth: '200px', width: '200px' }}>Name / EP No.</TableHead>
                                 <TableHead className="sticky bg-card z-30 border-r" style={{ left: '320px', minWidth: '150px', width: '150px' }}>Plant</TableHead>
-                                {dayHeaders.map(day => (
+                                {!totalsOnly && dayHeaders.map(day => (
                                     <TableHead key={day} data-job-day={day} className="text-center min-w-[100px] border-r">
-                                        {day}
+                                        {day}<small className="block font-normal">{format(new Date(currentMonth.getFullYear(),currentMonth.getMonth(),day),'EEE')}</small>
                                     </TableHead>
                                 ))}
-                                <TableHead className="text-center min-w-[150px] border-r">Total OFF</TableHead>
+                                {totalsOnly && <>
+<TableHead className="text-center min-w-[150px] border-r">Total OFF</TableHead>
                                 <TableHead className="text-center min-w-[150px] border-r">Total Leave</TableHead>
                                 <TableHead className="text-center min-w-[150px] border-r">Total ML</TableHead>
                                 <TableHead className="text-center min-w-[150px] border-r">Over Time</TableHead>
                                 <TableHead className="text-center min-w-[150px] border-r">Total Standby/Training</TableHead>
                                 <TableHead className="text-center min-w-[150px] border-r">Total Working Days</TableHead>
                                 <TableHead className="text-center min-w-[150px] border-r">Total Rept/Office</TableHead>
-                                <TableHead className="text-center min-w-[150px] border-r">Salary Days</TableHead>
                                 <TableHead className="text-center min-w-[150px]">Additional Sunday Duty</TableHead>
+                                </>}
+                                <TableHead data-salary="" className="text-center min-w-[150px] border-r">Salary Days</TableHead>
                             </TableRow>
                         </thead>
                         <TableBody>
@@ -1093,8 +1105,8 @@ export default function JobRecordSheet() {
                                         <TableCell className={cn("sticky left-0 z-20 border-r", isRowAway ? "bg-muted/80" : "bg-card")} style={{width: '120px'}}>
                                             <div className="flex items-center">
                                                 <span className="w-6 text-center">{index + 1}</span>
-                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleRow(profile.id)}>
-                                                    {isExpanded ? <ChevronUp className="h-4 w-4"/> : <ChevronDown className="h-4 w-4"/>}
+                                                <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Show overtime and comments" aria-expanded={!totalsOnly && isExpanded} onClick={() => { if (!totalsOnly || !isExpanded) toggleRow(profile.id); setTotalsOnly(false); }}>
+                                                    {!totalsOnly && isExpanded ? <ChevronUp className="h-4 w-4"/> : <ChevronDown className="h-4 w-4"/>}
                                                 </Button>
                                                 {isReorderMode && (
                                                     <div className="flex flex-col">
@@ -1131,7 +1143,7 @@ export default function JobRecordSheet() {
                                                 </SelectContent>
                                             </Select>
                                         </TableCell>
-                                        {dayHeaders.map(day => {
+                                        {!totalsOnly && dayHeaders.map(day => {
                                             const code = cellStates[`${profile.id}-${day}`] || '';
                                             const overtimeForDay = dailyOvertime[day] || 0;
                                             const commentForDay = dailyComments[day] || '';
@@ -1203,14 +1215,14 @@ export default function JobRecordSheet() {
                                                 </TableCell>
                                             );
                                         })}
-                                        <TableCell className="text-center font-bold border-r min-w-[150px]">{summary.offDays}</TableCell>
+                                        {totalsOnly && <>
+<TableCell className="text-center font-bold border-r min-w-[150px]">{summary.offDays}</TableCell>
                                         <TableCell className="text-center font-bold border-r min-w-[150px]">{summary.leaveDays}</TableCell>
                                         <TableCell className="text-center font-bold border-r min-w-[150px]">{summary.medicalLeave}</TableCell>
                                         <TableCell className="text-center font-bold border-r min-w-[150px]">{totalOvertime}</TableCell>
                                         <TableCell className="text-center font-bold border-r min-w-[150px]">{summary.standbyTraining}</TableCell>
                                         <TableCell className="text-center font-bold border-r min-w-[150px]">{summary.workDays}</TableCell>
                                         <TableCell className="text-center font-bold border-r min-w-[150px]">{summary.reptOffice}</TableCell>
-                                        <TableCell className="text-center font-bold border-r min-w-[150px]">{salaryDays}</TableCell>
                                         <TableCell className="text-center min-w-[150px] relative group">
                                             {isRowAway && !tempUnlockedCells.has(`${profile.id}-sunday`) && can.manage_job_record && (
                                                 <div 
@@ -1228,8 +1240,10 @@ export default function JobRecordSheet() {
                                                 disabled={!canEditSheet || (isRowAway && !tempUnlockedCells.has(`${profile.id}-sunday`))}
                                             />
                                         </TableCell>
+                                </>}
+                                        <TableCell data-salary="" className="text-center font-bold border-r min-w-[150px]">{salaryDays}</TableCell>
                                     </TableRow>
-                                    {isExpanded && (
+                                    {!totalsOnly && isExpanded && (
                                        <>
                                             <TableRow className={cn("bg-muted/50 hover:bg-muted/50", isRowAway && "opacity-80")}>
                                                 <TableCell
@@ -1269,7 +1283,7 @@ export default function JobRecordSheet() {
                                                         </TableCell>
                                                     )
                                                 })}
-                                                <TableCell colSpan={9}></TableCell>
+                                                <TableCell></TableCell>
                                             </TableRow>
                                              <TableRow className={cn("bg-muted/50 hover:bg-muted/50", isRowAway && "opacity-80")}>
                                                 <TableCell
@@ -1309,7 +1323,7 @@ export default function JobRecordSheet() {
                                                         </TableCell>
                                                     );
                                                 })}
-                                                <TableCell colSpan={9}></TableCell>
+                                                <TableCell></TableCell>
                                             </TableRow>
                                        </>
                                     )}
@@ -1319,7 +1333,12 @@ export default function JobRecordSheet() {
                         </TableBody>
                     </Table>
                 </div>
-                {/* --- FOOTER --- */}
+                <div className={styles.keyBar}>
+                    <strong>{searchTerm ? searchResults.length : filteredAndGroupedProfiles[activeTab || '']?.length || 0} employees · {searchTerm ? 'All plants' : activeTab}</strong>
+                    {Object.entries({OFF:'Weekly off',L:'Leave',ML:'Medical leave'}).map(([code,label]) =>
+                        <span key={code}><b className={cn(JOB_CODE_COLORS[code].bg,JOB_CODE_COLORS[code].text)}>{code}</b> {label}</span>)}
+                    <span>Expand a row for overtime and comments</span>
+                </div>
                 <div className="shrink-0 z-20 border-t bg-card">
                 <Accordion type="single" collapsible className="w-full">
                     <AccordionItem value="item-1">
