@@ -42,11 +42,11 @@ export default function AddRoleDialog({ isOpen, setIsOpen }: AddRoleDialogProps)
     },
   });
 
-  const onSubmit = (data: RoleFormValues) => {
-    addRole({
+  const onSubmit = async (data: RoleFormValues) => {
+    if(!await addRole({
       name: data.name as Role,
       permissions: (data.permissions as Permission[]) || [],
-    });
+    })) return;
     toast({
       title: 'Role Added',
       description: `The role "${data.name}" has been added to the system.`,

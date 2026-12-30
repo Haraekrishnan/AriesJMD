@@ -1,8 +1,17 @@
 {
   "rules": {
-    "agreementPortal": {".read": false, ".write": false},
-    "privateAgreements": {".read": false, ".write": false},
-    "agreementAccess": {".read": false, ".write": false},
+    "agreementPortal": {
+      ".read": false,
+      ".write": false
+    },
+    "privateAgreements": {
+      ".read": false,
+      ".write": false
+    },
+    "agreementAccess": {
+      ".read": false,
+      ".write": false
+    },
     "privateRecruitment": {
       "presence": {
         ".read": true,
@@ -35,12 +44,25 @@
     ".write": false,
     "users": {
       ".read": true,
-      ".write": true,
-      ".indexOn": "email"
+      ".indexOn": "email",
+      "$uid": {
+        "viewPreferences": {
+          ".write": "data.parent().exists()"
+        },
+        "viewedFeatures": {
+          ".write": "data.parent().exists()"
+        },
+        "dismissedPendingUpdates": {
+          ".write": "data.parent().exists()"
+        },
+        "hiddenPlanningTasks": {
+          ".write": "data.parent().exists()"
+        }
+      }
     },
     "roles": {
       ".read": true,
-      ".write": true
+      ".write": false
     },
     "tasks": {
       ".read": true,
@@ -159,8 +181,8 @@
       ".write": true
     },
     "inventoryTransferRequests": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "managementRequests": {
       ".read": true,
@@ -171,16 +193,16 @@
       ".write": true
     },
     "jobRecords": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "jobRecordPlants": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "jobCodes": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "payments": {
       ".read": true,
@@ -195,61 +217,60 @@
       ".write": true
     },
     "passwordResetRequests": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": "email"
+      ".read": false,
+      ".write": false
     },
     "feedback": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "unlockRequests": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "downloadableDocuments": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "logbookRequests": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "inspectionChecklists": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "deliveryNotes": {
       ".read": true,
       ".write": true
     },
     "pneumaticDrillingMachines": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "pneumaticAngleGrinders": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "wiredDrillingMachines": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "cordlessDrillingMachines": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "wiredAngleGrinders": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "cordlessAngleGrinders": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "cordlessReciprocatingSaws": {
-        ".read": true,
-        ".write": true
+      ".read": true,
+      ".write": true
     },
     "quotations": {
       ".read": true,

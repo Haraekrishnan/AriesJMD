@@ -92,7 +92,7 @@ export function useNestedPages() {
     "Recruitment Sheet",
     !!can.view_recruitment_sheet,
   );
-  add("/manpower-list/agreement-register","Agreement Register",!!user);
+  add("/manpower-list/agreement-register","Agreement Register",can.access_agreement_register);
   add(
     "/manpower-list/leave-register",
     "Leave Register",

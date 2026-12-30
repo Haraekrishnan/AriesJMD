@@ -54,7 +54,7 @@ export default function ManpowerPage() {
                         </Link>
                     </Button>
                     {canManageLeave(user?.role)&&<Button variant="outline" asChild><Link href="/manpower-list/leave-register">Leave Register</Link></Button>}
-                    {!!user&&<Button variant="outline" asChild><Link href="/manpower-list/agreement-register">Agreement Register</Link></Button>}
+                    {can.access_agreement_register&&<Button variant="outline" asChild><Link href="/manpower-list/agreement-register">Agreement Register</Link></Button>}
                     {canManageLogbooks && (
                         <>
                             <Button variant="outline" onClick={() => setIsLogbookHistoryOpen(true)}><History className="mr-2 h-4 w-4"/> Logbook History</Button>

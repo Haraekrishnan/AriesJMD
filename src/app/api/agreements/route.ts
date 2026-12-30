@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { randomBytes, randomInt, createHash } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { getApps, initializeApp, cert } from "firebase-admin/app";
 import { getDatabase } from "firebase-admin/database";
-import { Resend } from "resend";
 import { check } from "@/lib/agreement-sheet";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const valid = (s: unknown): s is string =>
@@ -11,6 +10,29 @@ const valid = (s: unknown): s is string =>
   !Object.hasOwn(Object.prototype, s);
 const error = (message: string, status = 403) =>
   NextResponse.json({ message }, { status });
+import { randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createTransport } from "nodemailer";
+function encode(pass: string, salt = randomBytes(16).toString("hex")) {
+  return { salt, digest: scryptSync(pass, salt, 64).toString("hex") };
+}
+function matches(pass: string, c: any) {
+  return (
+    typeof pass === "string" &&
+    pass.length > 0 &&
+    pass.length <= 512 &&
+    !!c?.salt &&
+    timingSafeEqual(
+      Buffer.from(encode(pass, c.salt).digest),
+      Buffer.from(c.digest),
+    )
+  );
+}
+const ok = () => NextResponse.json({ ok: true });
+const mailer = () =>
+  createTransport({
+    service: "gmail",
+    auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASS },
+  });
 export async function POST(req: NextRequest) {
   if (
     req.headers.get("origin") !== req.nextUrl.origin ||
@@ -18,18 +40,19 @@ export async function POST(req: NextRequest) {
   )
     return error("Invalid request");
   try {
-    const { id, action, code, target, enabled, email, row, owner } =
-      await req.json();
     const {
-      AGREEMENT_ADMIN_ID: admin,
-      AGREEMENT_ADMIN_EMAIL: mail,
-      AGREEMENT_SERVICE_ACCOUNT: key,
-      RESEND_API_KEY,
-      GMAIL_USER,
-    } = process.env;
-    if (!admin || !mail || !key || !RESEND_API_KEY || !GMAIL_USER)
-      return error("Agreement access is awaiting server setup.", 503);
-    if (!valid(id)) return error("Invalid account");
+      id: requested,
+      action,
+      password,
+      email,
+      code,
+      row,
+      owner,
+      target,
+      changes,
+    } = await req.json();
+    const key = process.env.AGREEMENT_SERVICE_ACCOUNT;
+    if (!key) return error("Portal setup unavailable", 503);
     const db = getDatabase(
       getApps().find((a) => a.name === "agreement-server") ||
         initializeApp(
@@ -40,102 +63,249 @@ export async function POST(req: NextRequest) {
           "agreement-server",
         ),
     );
-    const root = db.ref("agreementPortal");
-    const account = (await db.ref("users/" + id).get()).val();
-    const grant =
-      id === admin
-        ? { email: mail, version: "admin", role: "Admin" }
-        : (await root.child("grants/" + id).get()).val();
-    if (
-      !grant ||
-      !account ||
-      grant.email !== account.email ||
-      grant.role !== account.role ||
-      ["locked", "deactivated"].includes(account.status)
-    )
-      return error("Access restricted. Contact your portal administrator.");
-    const now = Date.now(),
-      challenge = root.child("codes/" + id),
-      binding = hash(JSON.stringify([id, grant.email, grant.version]));
-    if (action === "send") {
-      const pin = String(randomInt(10000000, 100000000));
-      const sent = await challenge.transaction((old) =>
-        old?.at > now - 60000
-          ? undefined
-          : { at: now, tries: 0, digest: hash(binding + pin) },
-      );
-      if (!sent.committed)
-        return error("Wait one minute before requesting another code.", 429);
-      const result = await new Resend(RESEND_API_KEY).emails.send({
-        from: "Aries Marine <" + GMAIL_USER + ">",
-        to: grant.email,
-        subject: "Agreement register verification",
-        text:
-          "Your verification code is " +
-          pin +
-          ". It expires in 5 minutes. Do not share this code.",
-      });
-      if (result.error) return error("Could not send code.", 503);
-      return NextResponse.json({ sent: true });
+    const root = db.ref("agreementPortal"),
+      now = Date.now();
+    const admin = process.env.AGREEMENT_ADMIN_ID;
+    let id = requested;
+    if (["login", "requestReset", "reset"].includes(action)) {
+      if (typeof email !== "string" || !email.trim())
+        return error("Invalid account");
+      const users =
+        (
+          await db
+            .ref("users")
+            .orderByChild("email")
+            .equalTo(email)
+            .limitToFirst(2)
+            .get()
+        ).val() || {};
+      if (Object.keys(users).length !== 1) return error("Invalid account");
+      id = Object.keys(users)[0];
     }
-    if (action === "verify") {
+    if (!valid(id)) return error("Invalid account");
+    const account = (await db.ref("users/" + id).get()).val();
+    if (!account || account.status === "deactivated")
+      return error("Account unavailable");
+    const credRef = root.child("credentials/" + id);
+    const cred = (await credRef.get()).val();
+    const privileged =
+      id === admin &&
+      account.role === "Admin" &&
+      account.email === process.env.AGREEMENT_ADMIN_EMAIL;
+    const challenge = root.child("passwordCodes/" + id);
+    const token = req.cookies.get("aries-register-session")?.value;
+    const deny =
+      "Use Forgot password on the portal sign-in page to replace your previous password before using this feature.";
+    if (action === "requestReset" || action === "reset") {
+      if (
+        !account.email ||
+        !/^\S+@[^\s,;]+$/.test(account.email) ||
+        (id === admin && !privileged)
+      )
+        return error("Invalid email");
       await challenge.get();
+      if (action === "requestReset") {
+        const pin = String(randomInt(100000, 1000000));
+        const result = await challenge.transaction((old) =>
+          old?.at > now - 60000
+            ? undefined
+            : { at: now, tries: 0, email, digest: hash(pin) },
+        );
+        if (!result.committed) return error("Please wait one minute", 429);
+        await mailer().sendMail({
+          from: process.env.GMAIL_USER,
+          to: { name: "", address: email },
+          subject: "Portal password reset",
+          text:
+            "Your password reset code is " +
+            pin +
+            ". It expires in ten minutes. Do not share it.",
+        });
+        return ok();
+      }
+      if (
+        typeof password !== "string" ||
+        password.length < 8 ||
+        password.length > 512 ||
+        matches(password, cred)
+      )
+        return error("Choose a new password of at least eight characters.");
       const result = await challenge.transaction((old) =>
-        !old || old.at < now - 300000 || old.tries >= 5
-          ? undefined
-          : old.digest === hash(binding + code)
-            ? null
-            : { ...old, tries: old.tries + 1 },
+        !old
+          ? { invalid: true }
+          : old.email !== email || old.at < now - 600000 || old.tries >= 5
+            ? undefined
+            : old.digest === hash(String(code))
+              ? null
+              : { ...old, tries: old.tries + 1 },
       );
       if (!result.committed || result.snapshot.exists())
-        return error("Invalid or expired code.");
-      const token = randomBytes(32).toString("hex");
+        return error("Invalid or expired code");
+      await credRef.set({ ...encode(password), rotated: true });
+      return ok();
+    }
+    if (action === "login") {
+      const attempts = root.child("attempts/" + id);
+      await attempts.get();
+      const checkLimit = await attempts.transaction((old) =>
+        !old || old.start < now - 300000
+          ? { start: now, count: 1 }
+          : old.count >= 12
+            ? undefined
+            : { ...old, count: old.count + 1 },
+      );
+      if (!checkLimit.committed) return error("Retry later", 429);
+      if (!matches(password, cred)) return error("Invalid account");
+      await attempts.remove();
+      const secret = randomBytes(32).toString("hex");
       await root
-        .child("sessions/" + id)
-        .set({ digest: hash(token + binding), until: now + 28800000 });
-      const res = NextResponse.json({ verified: true });
-      res.cookies.set("aries-agreement", token, {
+        .child("roleSessions/" + hash(secret))
+        .set({ id, binding: hash(cred.digest), until: now + 86400000 });
+      const res = NextResponse.json({
+        user: { ...account, id, password: undefined },
+      });
+      res.cookies.set("aries-register-session", secret, {
         httpOnly: true,
         secure: true,
         sameSite: "strict",
         path: "/api/agreements",
-        maxAge: 28800,
+        maxAge: 86400,
       });
       return res;
     }
-    const session = (await root.child("sessions/" + id).get()).val();
+    const sessions = root.child("roleSessions/" + hash(token || "missing"));
+    const session = (await sessions.get()).val();
     if (
+      !token ||
+      !cred ||
       !session ||
+      session.id !== id ||
       session.until <= now ||
-      session.digest !==
-        hash((req.cookies.get("aries-agreement")?.value || "") + binding)
+      session.binding !== hash(cred.digest)
     )
-      return error("Verify your email", 401);
+      return error("Sign out and sign back into the portal.", 401);
     if (action === "logout") {
-      await root.child("sessions/" + id).remove();
-      return NextResponse.json({ ok: true });
+      await sessions.remove();
+      return ok();
     }
-    if (action === "permissions" || action === "grant") {
-      if (id !== admin) return error("Administrator required");
-      if (action === "grant") {
-        if (!valid(target) || target === admin || typeof enabled !== "boolean")
-          return error("Invalid selection");
-        const u = (await db.ref("users/" + target).get()).val();
-        if (enabled && (!u || !email || email !== u.email))
-          return error("Check the account email.");
-        await root.update({
-          ["grants/" + target]: enabled
-            ? { email, role: u.role, version: randomBytes(16).toString("hex") }
-            : null,
-          ["sessions/" + target]: null,
-          ["audit/" + root.push().key]: { target, enabled, at: now, by: id },
-        });
+    if (action === "session") return ok();
+    if (account.status !== "active") return error("Account restricted");
+    const definitions = (await db.ref("roles").get()).val() || {};
+    const roles = Object.values<{ name: string; permissions?: string[] }>(
+      definitions,
+    ).filter((r) => r?.name === account.role);
+    const can = (p: string) =>
+      roles.length === 1 &&
+      Array.isArray(roles[0].permissions) &&
+      roles[0].permissions.includes(p);
+    if (!cred.rotated) {
+      if (
+        action === "account" &&
+        target === id &&
+        changes &&
+        !changes.password &&
+        changes.email === account.email
+      ) {
+        const p = Object.fromEntries(
+          ["name", "avatar", "signatureBase64", "signatureUrl"]
+            .filter((k) => typeof changes[k] === "string")
+            .map((k) => [k, changes[k]]),
+        );
+        await db.ref("users/" + id).update(p);
+        return ok();
       }
-      return NextResponse.json({
-        grants: (await root.child("grants").get()).val() || {},
-        admin,
-      });
+      return error(deny);
     }
+    if (action === "role") {
+      if (!privileged || !valid(target) || !can("manage_roles"))
+        return error("Administrator required");
+      const old = definitions[target];
+      if (
+        old?.name === "Admin" &&
+        (!changes ||
+          changes.name !== "Admin" ||
+          !changes.permissions?.includes("manage_roles"))
+      )
+        return error(
+          "Keep the administrator role and role management permission.",
+        );
+      if (changes !== null) {
+        if (
+          typeof changes.name !== "string" ||
+          !changes.name.trim() ||
+          !Array.isArray(changes.permissions) ||
+          !changes.permissions.every((x: unknown) => typeof x === "string") ||
+          Object.keys(definitions).some(
+            (k) => k !== target && definitions[k].name === changes.name,
+          )
+        )
+          return error("Invalid or duplicate role");
+      }
+      await db.ref("roles/" + target).set(
+        changes === null
+          ? null
+          : {
+              name: changes.name,
+              permissions: changes.permissions,
+              isEditable: old?.isEditable ?? true,
+            },
+      );
+      return ok();
+    }
+    if (action === "account") {
+      if (!valid(target) || !changes) return error("Invalid account");
+      const manager = privileged && can("manage_users");
+      const locker = can("manage_user_lock_status") && target !== admin;
+      const allowed = manager
+        ? [
+            "name",
+            "email",
+            "avatar",
+            "signatureBase64",
+            "signatureUrl",
+            "role",
+            "status",
+            "supervisorId",
+            "projectIds",
+            "canApproveTransfers",
+            "planningScore",
+          ]
+        : id === target
+          ? ["name", "email", "avatar", "signatureBase64", "signatureUrl"]
+          : locker
+            ? ["status"]
+            : [];
+      if (!allowed.length) return error("Permission denied");
+      const patch: Record<string, any> = {};
+      for (const k of allowed)
+        if (Object.hasOwn(changes, k))
+          patch["users/" + target + "/" + k] = changes[k];
+      if (
+        target === admin &&
+        ((changes.role && changes.role !== "Admin") ||
+          (changes.email &&
+            changes.email !== process.env.AGREEMENT_ADMIN_EMAIL) ||
+          (changes.status && changes.status !== "active"))
+      )
+        return error("Protected administrator");
+      if (changes.password && (manager || target === id)) {
+        if (
+          typeof changes.password !== "string" ||
+          changes.password.length < 8 ||
+          changes.password.length > 512
+        )
+          return error("Use at least eight characters");
+        patch["agreementPortal/credentials/" + target] = {
+          ...encode(changes.password),
+          rotated: true,
+        };
+      }
+      if (!Object.keys(patch).length) return error("Permission denied");
+      await db.ref().update(patch);
+      return ok();
+    }
+    if (!can("access_agreement_register"))
+      return error("Your role does not have Agreement Register access.");
     const records = db.ref("privateAgreements");
     if (action === "read")
       return NextResponse.json({ data: (await records.get()).val() || {} });
@@ -153,8 +323,9 @@ export async function POST(req: NextRequest) {
     if (!profile || check(row.v, [{ ...profile, id: owner }]))
       return error("Check employee and agreement dates.", 400);
     const ref = records.child(owner);
-    await ref.get();
+    const initial = (await ref.get()).val();
     const result = await ref.transaction((old) => {
+      if (!old && initial) return null;
       const entries = old || {};
       if (
         (entries[row.id]?.version ?? 0) !== row.version ||
@@ -177,7 +348,7 @@ export async function POST(req: NextRequest) {
         },
       };
     });
-    if (!result.committed)
+    if (!result.committed || !result.snapshot.exists())
       return error(
         "Duplicate or modified agreement. Reload and check the row.",
         409,

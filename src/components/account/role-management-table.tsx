@@ -1,5 +1,4 @@
 'use client';
-import AgreementPermissions from './agreement-permissions';
 import styles from './account.module.css';
 
 
@@ -29,8 +28,8 @@ export default function RoleManagementTable() {
         setIsEditRoleDialogOpen(true);
     };
 
-    const handleDelete = (roleId: string) => {
-        deleteRole(roleId);
+    const handleDelete = async (roleId: string) => {
+        if(!await deleteRole(roleId)) return;
         toast({
             variant: 'destructive',
             title: 'Role Deleted',
@@ -40,7 +39,6 @@ export default function RoleManagementTable() {
 
     return (
         <div className="space-y-4">
-            <AgreementPermissions />
              <div className="flex justify-end gap-2 flex-wrap">
 
                 <Button onClick={() => setIsAddRoleDialogOpen(true)}>

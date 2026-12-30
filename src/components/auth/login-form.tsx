@@ -30,7 +30,7 @@ type ResetRequestFormValues = z.infer<typeof resetRequestSchema>;
 const resetPasswordSchema = z.object({
     email: z.string().email('Please enter a valid email address.'),
     resetCode: z.string().length(6, 'Reset code must be 6 digits.'),
-    newPassword: z.string().min(6, 'Password must be at least 6 characters.'),
+    newPassword: z.string().min(8, 'Password must be at least 8 characters.'),
 });
 type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
@@ -185,7 +185,7 @@ export function LoginForm() {
                      <div className="space-y-2">
                         <Label htmlFor="new-password">New Password</Label>
                         <Input id="new-password" type="password" {...resetPasswordForm.register('newPassword')} />
-                         {resetPasswordForm.formState.errors.newPassword && <p className="text-xs text-destructive">{form.formState.errors.newPassword.message}</p>}
+                         {resetPasswordForm.formState.errors.newPassword && <p className="text-xs text-destructive">{resetPasswordForm.formState.errors.newPassword.message}</p>}
                     </div>
                   <DialogFooter>
                     <Button type="button" variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>

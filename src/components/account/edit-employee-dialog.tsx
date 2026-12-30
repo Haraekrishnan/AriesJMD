@@ -65,7 +65,7 @@ export default function EditEmployeeDialog({ isOpen, setIsOpen, user: userToEdit
     }
   }, [userToEdit, isOpen, form, roles]);
 
-  const onSubmit = (data: EmployeeFormValues) => {
+  const onSubmit = async (data: EmployeeFormValues) => {
     const finalUserData: User = { ...userToEdit };
     const roleName = roles.find(r => r.id === data.role)?.name;
     
@@ -85,7 +85,7 @@ export default function EditEmployeeDialog({ isOpen, setIsOpen, user: userToEdit
         finalUserData.password = data.password;
     }
 
-    updateUser(finalUserData);
+    if(!await updateUser(finalUserData)) return;
     toast({
       title: 'User Updated',
       description: `${data.name}'s details have been updated.`,

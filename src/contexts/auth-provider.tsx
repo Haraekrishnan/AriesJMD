@@ -40,12 +40,12 @@ type AuthContextType = {
   requestUnlock: (userId: string, userName: string) => Promise<void>;
   resolveUnlockRequest: (requestId: string, userId: string) => Promise<void>;
   cancelUnlockRequest: (requestId: string) => Promise<void>;
-  addUser: (user: Omit<User, 'id' | 'avatar' | 'status'>) => void;
+  addUser: (user: Omit<User, 'id' | 'avatar' | 'status'>) => Promise<boolean>;
   updateUser: (user: User) => Promise<boolean>;
   deleteUser: (userId: string) => void;
-  addRole: (role: Omit<RoleDefinition, 'id' | 'isEditable'>) => void;
-  updateRole: (role: RoleDefinition) => void;
-  deleteRole: (roleId: string) => void;
+  addRole: (role: Omit<RoleDefinition, 'id' | 'isEditable'>) => Promise<boolean>;
+  updateRole: (role: RoleDefinition) => Promise<boolean>;
+  deleteRole: (roleId: string) => Promise<boolean>;
   updateBranding: (name: string, logo: string | null) => void;
   updateActiveTheme: (theme: DecorationTheme) => Promise<void>;
   addActivityLog: (userId: string, action: string, details?: string) => void;
@@ -131,35 +131,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     set(logRef, newLog);
   }, []);
 
-  const login = useCallback(async (email: string, pass: string): Promise<{ success: boolean; user?: User }> => {
-    setLoading(true);
-    const usersRef = query(ref(rtdb, 'users'), orderByChild('email'), equalTo(email));
-    const snapshot = await get(usersRef);
 
-    if (snapshot.exists()) {
-      const usersData = snapshot.val();
-      const userId = Object.keys(usersData)[0];
-      const foundUser = { id: userId, ...usersData[userId] };
-
-      if (foundUser.password === pass) {
-        if (foundUser.status === 'locked' || foundUser.status === 'deactivated') {
-            setUser(foundUser);
-            setAppStoredUserId(foundUser.id);
-            setLoading(false);
-            return { success: true, user: foundUser };
-        } else {
-            setAppStoredUserId(foundUser.id);
-            setUser(foundUser);
-            addActivityLog(foundUser.id, 'User Logged In');
-            setLoading(false);
-            return { success: true, user: foundUser };
-        }
-      }
-    }
-    setLoading(false);
-    return { success: false };
-  }, [setAppStoredUserId, addActivityLog]);
-
+  const portal = useCallback(async (action:string,body:Record<string,unknown>={})=>{
+    try{
+      const res=await fetch('/api/agreements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:storedUserId,action,...body})})
+      const data=await res.json()
+      if(!res.ok)throw Error(data.message)
+      return data
+    }catch(e){toast({title:'Account request failed',description:(e as Error).message,variant:'destructive'});return null}
+  },[storedUserId,toast])
+  const login = useCallback(async(email:string,pass:string)=>{
+    setLoading(true)
+    const result=await portal('login',{email,password:pass})
+    setLoading(false)
+    if(!result?.user)return {success:false}
+    const foundUser:User=result.user
+    setAppStoredUserId(foundUser.id);setUser(foundUser)
+    addActivityLog(foundUser.id,'User Logged In')
+    return {success:true,user:foundUser}
+  },[portal,setAppStoredUserId,addActivityLog])
   const logout = useCallback(() => {
     if(storedUserId) void fetch('/api/agreements',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout',id:storedUserId})}).catch(()=>{});
     setAppStoredUserId(null);
@@ -194,16 +184,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     try {
-        await update(ref(rtdb, `users/${id}`), dataToSave);
-        if (user?.id === updatedUser.id) {
-            setUser(updatedUser);
-        }
+        if(!await portal('account',{target:id,changes:dataToSave}))return false;
         return true;
     } catch (error) {
         console.error("[AuthProvider] Database update failed:", error);
         return false;
     }
-  }, [user]);
+  }, [user,portal]);
   
   const updateProfile = useCallback(async (name: string, email: string, avatarFile: File | null, password?: string, signatureFile?: File | null): Promise<boolean> => {
     if (!user) {
@@ -238,84 +225,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user, updateUser, toast]);
 
-  const requestPasswordReset = useCallback(async (email: string): Promise<boolean> => {
-    const usersRef = query(ref(rtdb, 'users'), orderByChild('email'), equalTo(email));
-    const snapshot = await get(usersRef);
-    if (!snapshot.exists()) return false;
-
-    const userData = snapshot.val();
-    const userId = Object.keys(userData)[0];
-    const targetUser = { id: userId, ...userData[userId] };
-
-    const settingsSnapshot = await get(ref(rtdb, 'settings/notificationSettings'));
-    const notificationSettings: NotificationSettings = settingsSnapshot.val() || { events: {}, additionalRecipients: '' };
-
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-
-    const newRequestRef = push(ref(rtdb, 'passwordResetRequests'));
-    await set(newRequestRef, {
-        userId: targetUser.id,
-        email: targetUser.email,
-        date: new Date().toISOString(),
-        status: 'pending',
-        resetCode: code,
-    });
-
-    const htmlBody = `
-        <p>You requested a password reset. Your one-time reset code is:</p>
-        <h2 style="text-align: center; letter-spacing: 5px; font-size: 24px; margin: 20px 0;">${code}</h2>
-        <p>If you did not request this, you can safely ignore this email.</p>
-    `;
-
-    try {
-        await sendNotificationEmail({
-            to: [targetUser.email],
-            subject: "Your Password Reset Code",
-            htmlBody: htmlBody,
-            notificationSettings,
-            event: 'onPasswordReset', 
-            involvedUser: targetUser,
-            creatorUser: null,
-        });
-    } catch(e) {
-        console.error("Failed to send password reset email:", e);
-    }
-    
-    return true;
-  }, []);
-  
-  const resolveResetRequest = useCallback((requestId: string) => {
-    update(ref(rtdb, `passwordResetRequests/${requestId}`), { status: 'handled' });
-  }, []);
-
-  const resetPassword = useCallback(async (email: string, code: string, newPass: string): Promise<{ success: boolean; user?: User }> => {
-    const requestsRef = query(ref(rtdb, 'passwordResetRequests'), orderByChild('email'), equalTo(email));
-    const snapshot = await get(requestsRef);
-    if (!snapshot.exists()) return false;
-    
-    const requestsData = snapshot.val();
-    let validRequest: PasswordResetRequest | null = null;
-    let requestId: string | null = null;
-    
-    for (const key in requestsData) {
-      if (requestsData[key].resetCode === code && requestsData[key].status === 'pending') {
-        validRequest = { id: key, ...requestsData[key] };
-        requestId = key;
-        break;
-      }
-    }
-    
-    if (!validRequest || !requestId) return false;
-    
-    await update(ref(rtdb, `users/${validRequest.userId}`), { password: newPass });
-    await update(ref(rtdb, `passwordResetRequests/${requestId}`), { status: 'handled' });
-    addActivityLog(validRequest.userId, 'Password Reset');
-    return true;
-  }, [addActivityLog]);
-
-  const lockUser = useCallback((userId: string) => update(ref(rtdb, `users/${userId}`), { status: 'locked' }), []);
-  const unlockUser = useCallback((userId: string) => update(ref(rtdb, `users/${userId}`), { status: 'active' }), []);
-  
+  const requestPasswordReset = useCallback(async(email:string)=>!!await portal('requestReset',{email}),[portal])
+  const resetPassword = useCallback(async(email:string,code:string,newPass:string)=>!!await portal('reset',{email,code,password:newPass}),[portal])
+  const resolveResetRequest = useCallback(()=>{},[])
+  const lockUser = useCallback((target:string)=>portal('account',{target,changes:{status:'locked'}}),[portal])
+  const unlockUser = useCallback((target:string)=>portal('account',{target,changes:{status:'active'}}),[portal])
   const requestUnlock = useCallback(async (userId: string, userName: string) => {
     if (!user || user.id !== userId) throw new Error('You can only request access for your own account.');
     const existing = await get(query(ref(rtdb, 'unlockRequests'), orderByChild('userId'), equalTo(userId)));
@@ -328,7 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const snapshot = await get(ref(rtdb, 'unlockRequests/' + requestId));
     if (!snapshot.exists() || snapshot.val().status !== 'pending' || snapshot.val().userId !== userId) throw new Error('This request is no longer pending.');
     const pending = await get(query(ref(rtdb, 'unlockRequests'), orderByChild('userId'), equalTo(userId)));
-    const changes: Record<string, unknown> = { ['users/' + userId + '/status']: 'active' };
+    if(!await unlockUser(userId))throw Error('Unlock failed'); const changes: Record<string, unknown> = {};
     Object.entries(pending.val() || {}).forEach(([id, value]: [string, any]) => {
       if (value.status === 'pending') {
         changes['unlockRequests/' + id + '/status'] = 'resolved';
@@ -338,7 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     await update(ref(rtdb), changes);
     addActivityLog(user.id, 'Account unlock request resolved', 'Unlocked account: ' + snapshot.val().userName);
-  }, [user, can.manage_user_lock_status, addActivityLog]);
+  }, [user, can.manage_user_lock_status, addActivityLog,unlockUser]);
 
   const cancelUnlockRequest = useCallback(async (requestId: string) => {
     const snapshot = await get(ref(rtdb, 'unlockRequests/' + requestId));
@@ -349,48 +263,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     addActivityLog(user.id, 'Account unlock request cancelled', 'Account: ' + request.userName);
   }, [user, can.manage_user_lock_status, addActivityLog]);
 
-  const addUser = useCallback((userData: Omit<User, 'id' | 'avatar' | 'status'>) => {
-    const newRef = push(ref(rtdb, 'users'));
-    set(newRef, {
-      ...userData,
-      supervisorId: userData.supervisorId === 'none' ? null : userData.supervisorId || null,
-      avatar: `https://i.pravatar.cc/150?u=${newRef.key}`,
-      status: 'active',
-      planningScore: 0,
-    });
-    if (user) addActivityLog(user.id, 'New User Added', `Added user: ${userData.name}`);
-  }, [user, addActivityLog]);
-  
-  const deleteUser = useCallback((userId: string) => {
-    const target = usersById[userId];
-    if (!target) return;
-    
-    // We "soft delete" by deactivating. 
-    // We also scramble/rename the email so the original email is freed for future reuse.
-    const archivedEmail = `deactivated_${Date.now()}_${target.email}`;
-    
-    update(ref(rtdb, `users/${userId}`), { 
-        status: 'deactivated', 
-        password: 'REMOVED_BY_ADMIN',
-        email: archivedEmail 
-    });
-    
-    if (user) addActivityLog(user.id, 'User Deactivated (Soft Delete)', `Removed access for user: ${target.name}. Email archived to allow reuse.`);
-    toast({ title: 'User Access Removed', description: 'Account deactivated. Historical data and names are preserved.' });
-  }, [user, usersById, addActivityLog, toast]);
-
-  const addRole = useCallback((role: Omit<RoleDefinition, 'id' | 'isEditable'>) => {
-    const newRef = push(ref(rtdb, 'roles'));
-    set(newRef, { ...role, isEditable: true });
-  }, []);
-  const updateRole = useCallback((role: RoleDefinition) => {
-    const { id, ...data } = role;
-    update(ref(rtdb, `roles/${id}`), data);
-  }, []);
-  const deleteRole = useCallback((roleId: string) => {
-    remove(ref(rtdb, `roles/${roleId}`));
-  }, []);
-  
+  const addUser=useCallback(async(data:Omit<User,'id'|'avatar'|'status'>)=>{
+    const target=push(ref(rtdb,'users')).key!
+    const ok=await portal('account',{target,changes:{...data,status:'active',supervisorId:data.supervisorId==='none'?null:data.supervisorId||null,avatar:'https://i.pravatar.cc/150?u='+target,planningScore:0}})
+    if(ok&&user)addActivityLog(user.id,'New User Added',data.name)
+    return !!ok
+  },[portal,user,addActivityLog])
+  const deleteUser=useCallback(async(target:string)=>{
+    const u=usersById[target];if(!u)return
+    if(await portal('account',{target,changes:{status:'deactivated',email:'deactivated_'+Date.now()+'_'+u.email}})) {
+      if(user)addActivityLog(user.id,'User Deactivated',u.name)
+      toast({title:'User access removed'})
+    }
+  },[portal,user,usersById,addActivityLog,toast])
+  const addRole=useCallback(async(changes:Omit<RoleDefinition,'id'|'isEditable'>)=>!!await portal('role',{target:push(ref(rtdb,'roles')).key,changes}),[portal])
+  const updateRole=useCallback(async({id,...changes}:RoleDefinition)=>!!await portal('role',{target:id,changes}),[portal])
+  const deleteRole=useCallback(async(target:string)=>!!await portal('role',{target,changes:null}),[portal])
   const updateBranding = useCallback((name: string, logo: string | null) => {
     if (!user || user.role !== 'Admin') {
       toast({ variant: 'destructive', title: 'Permission Denied', description: 'Only administrators can change branding settings.' });
@@ -524,6 +412,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!storedUserId) {
         setLoading(false);
     } else {
+      let stop=()=>{}
+      void fetch('/api/agreements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session',id:storedUserId})}).then(response=>{
+      if(!active)return
+      if(response.status===401||response.status===403){logout();setLoading(false);return}
+      if(!response.ok)throw Error()
       const userRef = ref(rtdb, `users/${storedUserId}`);
       const unsubscribeUser = onValue(userRef, (snapshot) => {
         if (!active) return;
@@ -540,7 +433,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         setLoading(false);
       });
-      unsubscribers.push(unsubscribeUser);
+      stop=unsubscribeUser
+      }).catch(()=>{if(active){setAppStoredUserId(null);setUser(null);setLoading(false)}})
+      unsubscribers.push(()=>stop())
     }
 
     return () => {active = false;unsubscribers.forEach(unsubscribe => unsubscribe());};

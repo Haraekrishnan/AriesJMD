@@ -49,12 +49,12 @@ export default function EditRoleDialog({ isOpen, setIsOpen, role }: EditRoleDial
     }
   }, [role, isOpen, form]);
 
-  const onSubmit = (data: RoleFormValues) => {
-    updateRole({
+  const onSubmit = async (data: RoleFormValues) => {
+    if(!await updateRole({
         ...role,
         name: data.name as RoleDefinition['name'],
         permissions: (data.permissions as Permission[]) || [],
-    });
+    })) return;
     toast({
       title: 'Role Updated',
       description: `The role "${data.name}" has been updated.`,

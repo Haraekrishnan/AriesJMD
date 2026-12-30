@@ -58,7 +58,7 @@ export default function AddEmployeeDialog({ isOpen, setIsOpen }: AddEmployeeDial
 
   const possibleSupervisors = useMemo(()=>supervisorChoices(users),[users]);
 
-  const onSubmit = (data: EmployeeFormValues) => {
+  const onSubmit = async (data: EmployeeFormValues) => {
     const roleName = roles.find(r => r.id === data.role)?.name;
     if (!roleName) {
         toast({
@@ -68,7 +68,7 @@ export default function AddEmployeeDialog({ isOpen, setIsOpen }: AddEmployeeDial
         });
         return;
     }
-    addUser({ ...data, role: roleName });
+    if(!await addUser({ ...data, role: roleName })) return;
     toast({
       title: 'User Added',
       description: `${data.name} has been added to the system.`,

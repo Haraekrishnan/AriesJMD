@@ -34,8 +34,8 @@ type Row = {
 const blank = (): Row => ({ id: crypto.randomUUID(), version: 0, v: empty() });
 const used = (r: Row) => r.v.some(Boolean);
 export default function Page() {
-  const { user } = useAuth();
-  if (!user)
+  const { user, can } = useAuth();
+  if (!user || !can.access_agreement_register)
     return <p className="p-6">Agreement register access is restricted.</p>;
   return (
     <AgreementGate key={user.id} id={user.id}>

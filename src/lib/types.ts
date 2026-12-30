@@ -146,6 +146,7 @@ export const ALL_PERMISSIONS = [
   'view_manpower_list',
   'view_recruitment_sheet',
   'manage_recruitment_sheet',
+  'access_agreement_register',
   'approve_store_requests',
   'approve_transfer_requests',
   'manage_inventory',
@@ -980,6 +981,7 @@ export type UnlockRequest = {
 export type FeedbackStatus = 'New' | 'In Progress' | 'Resolved';
 
 export type Feedback = {
+  viewedBy?: Record<string,boolean>;
   id: string;
   userId: string;
   subject: string;

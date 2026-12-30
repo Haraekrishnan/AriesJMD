@@ -3,13 +3,28 @@ const test = require("node:test"),
   ts = require("typescript"),
   fs = require("fs");
 const { NextRequest } = require("next/server");
-test("admin grants and revokes access, email verification, replay and role checks", async () => {
+test("portal session and role grants, revocation and locked accounts", async () => {
   const store = {
     "users/a": { email: "a@example.org", role: "Admin" },
     "users/b": { email: "b@example.org", role: "Staff" },
   };
-  let pin;
+
   const ref = (k) => ({
+    orderByChild: () => ({
+      equalTo: (email) => ({
+        limitToFirst: () => ({
+          get: async () => ({
+            val: () =>
+              Object.fromEntries(
+                ["a", "b"]
+                  .filter((id) => store["users/" + id].email === email)
+                  .map((id) => [id, store["users/" + id]]),
+              ),
+          }),
+        }),
+      }),
+    }),
+    remove: async () => delete store[k],
     child: (x) => ref(k + "/" + x),
     push: () => ({ key: "log" }),
     get: async () => ({ val: () => store[k] }),
@@ -28,16 +43,6 @@ test("admin grants and revokes access, email verification, replay and role check
   const mock = {
     "firebase-admin/app": { getApps: () => [{ name: "agreement-server" }] },
     "firebase-admin/database": { getDatabase: () => ({ ref }) },
-    resend: {
-      Resend: class {
-        emails = {
-          send: async (x) => {
-            pin = x.text.match(/\d{8}/)[0];
-            return {};
-          },
-        };
-      },
-    },
     "@/lib/agreement-sheet": {},
   };
   const mod = {};
@@ -53,11 +58,9 @@ test("admin grants and revokes access, email verification, replay and role check
     }).outputText,
   )((k) => mock[k] || require(k), mod);
   Object.assign(process.env, {
+    AGREEMENT_SERVICE_ACCOUNT: "{}",
     AGREEMENT_ADMIN_ID: "a",
     AGREEMENT_ADMIN_EMAIL: "a@example.org",
-    AGREEMENT_SERVICE_ACCOUNT: "{}",
-    RESEND_API_KEY: "test",
-    GMAIL_USER: "test",
   });
   const cookies = {};
   async function call(id, action, status, fields = {}) {
@@ -69,29 +72,52 @@ test("admin grants and revokes access, email verification, replay and role check
           "content-type": "application/json",
           cookie: cookies[id] || "",
         },
-        body: JSON.stringify({ id, action, ...fields }),
+        body: JSON.stringify({
+          id,
+          email: id + "@example.org",
+          action,
+          ...fields,
+        }),
       }),
     );
     assert.equal(r.status, status, id + action);
     if (r.headers.has("set-cookie"))
       cookies[id] = r.headers.get("set-cookie").split(";")[0];
   }
-  await call("b", "read", 403);
-  await call("a", "grant", 401);
-  await call("a", "send", 200);
-  await call("a", "verify", 403, { code: "bad" });
-  await call("a", "verify", 200, { code: pin });
-  await call("a", "verify", 403, { code: pin });
-  await call("a", "grant", 200, {
-    target: "b",
-    email: "b@example.org",
-    enabled: true,
-  });
+
+  store.roles = { staff: { name: "Staff", permissions: ["view_all"] } };
+
+  for (const id of ["a", "b"]) {
+    store["users/" + id].status = "active";
+    store["agreementPortal/credentials/" + id] = {
+      salt: "demo",
+      digest: require("crypto")
+        .scryptSync("sample", "demo", 64)
+        .toString("hex"),
+      rotated: false,
+    };
+  }
   await call("b", "read", 401);
-  await call("b", "send", 200);
-  await call("b", "verify", 200, { code: pin });
+  await call("a", "login", 200, { password: "sample" });
+  store.roles.admin = { name: "Admin", permissions: ["manage_roles"] };
+  const change = {
+    target: "staff",
+    changes: { name: "Staff", permissions: ["access_agreement_register"] },
+  };
+  await call("a", "role", 403, change);
+  store["agreementPortal/credentials/a"].rotated = true;
+  await call("a", "role", 200, change);
+  store["agreementPortal/credentials/b"].rotated = true;
+
+  await call("b", "login", 403, { password: "wrong" });
+  await call("b", "login", 200, { password: "sample" });
+  await call("b", "read", 403);
+  store.roles.staff.permissions.push("access_agreement_register");
   await call("b", "read", 200);
-  await call("b", "permissions", 403);
-  await call("a", "grant", 200, { target: "b", enabled: false });
+  store.roles.staff.permissions = [];
+  await call("b", "read", 403);
+  await call("b", "save", 403);
+  store.roles.staff.permissions = ["access_agreement_register"];
+  store["users/b"].status = "locked";
   await call("b", "read", 403);
 });

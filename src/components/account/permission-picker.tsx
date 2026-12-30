@@ -17,6 +17,7 @@ export default function PermissionPicker({ value, onChange }: { value: string[];
       {filtered.map(permission => <label key={permission} htmlFor={`${id}-${permission}`} className={styles.permissionOption}>
         <input type="checkbox" id={`${id}-${permission}`} checked={value.includes(permission)} onChange={e => onChange(e.target.checked ? [...new Set([...value, permission])] : value.filter(p => p !== permission))} />
         <span>{permissionName(permission)}
+          {permission === 'access_agreement_register' && <small>View, add, edit and export employee agreements.</small>}
           {permission === 'view_recruitment_sheet' && <small>View recruitment candidates, change history and Excel exports.</small>}
           {permission === 'manage_recruitment_sheet' && <small>Add and edit candidates. Includes View access. Admin has both permissions by default.</small>}
           {permission === 'view_job_schedule' && <small>View schedules for any date and download Excel / PDF. Does not allow creating or editing.</small>}
