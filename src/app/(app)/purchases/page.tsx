@@ -1,6 +1,7 @@
 'use client';
 
 import {usePageTab} from '@/hooks/use-page-tab';
+import './purchases.css';
 import pageStyles from '@/components/purchase-register/purchase-page.module.css';
 import styles from '@/components/purchase-register/purchase-entry.module.css';
 import { useState, useMemo } from 'react';
@@ -87,7 +88,7 @@ export default function PurchasesPage() {
 
             // Item Name Filter
             if (itemNameSearch) {
-                const matchesItem = purchase.items?.some(item => 
+                const matchesItem = purchase.items?.some((item: { name: string }) =>
                     item.name.toLowerCase().includes(itemNameSearch.toLowerCase())
                 );
                 if (!matchesItem) return false;
@@ -172,7 +173,7 @@ export default function PurchasesPage() {
     }
     
     return (
-        <div className={styles.page}>
+        <div data-purchase-workspace="" className={styles.page}>
              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight">Purchases</h1>
@@ -191,9 +192,9 @@ export default function PurchasesPage() {
             </div>
 
             <div className={pageStyles.overview}>
-                <div><span className={pageStyles.statIcon}><IndianRupee /></span><div><p>Purchase value</p><strong>{formatCurrency(filteredTotal)}</strong><small>Current filters</small></div></div>
-                <div><span className={pageStyles.statIcon} data-tone="green"><ShoppingCart /></span><div><p>Purchases</p><strong>{filteredPurchases.length}</strong><small>Current filters</small></div></div>
-                <div><span className={pageStyles.statIcon} data-tone="purple"><FileText /></span><div><p>Price comparisons</p><strong>{filteredQuotations.length}</strong><small>Current filters</small></div></div>
+                <div><span className={pageStyles.statIcon}><IndianRupee /></span><div><p>Purchase value</p><strong>{formatCurrency(filteredTotal)}</strong></div></div>
+                <div><span className={pageStyles.statIcon} data-tone="green"><ShoppingCart /></span><div><p>Purchases</p><strong>{filteredPurchases.length}</strong></div></div>
+                <div><span className={pageStyles.statIcon} data-tone="purple"><FileText /></span><div><p>Price comparisons</p><strong>{filteredQuotations.length}</strong></div></div>
             </div>
             <Tabs {...pageTab} className={pageStyles.workspace}>
                 <TabsList className={pageStyles.tabs}>
@@ -203,11 +204,6 @@ export default function PurchasesPage() {
 
             {/* --- FILTER BAR --- */}
             <Card className={pageStyles.filters}>
-                <CardHeader className="pb-3 pt-4">
-                    <CardTitle className="text-lg flex items-center gap-2">
-                        <Search className="h-5 w-5" /> Filters
-                    </CardTitle>
-                </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="space-y-2">

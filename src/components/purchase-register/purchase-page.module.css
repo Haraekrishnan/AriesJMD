@@ -27,3 +27,34 @@
 .status[data-status='Rejected'] { background:#fee2e2; color:#991b1b; }
 .pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:16px 0; font-size:12px; color:#475569; }
 @media(max-width:767px) { .overview { grid-template-columns:1fr; padding:0 16px; } .overview > div { border-right:0; border-bottom:1px solid #e2e8f0; padding:12px 0; gap:14px; } .overview strong { font-size:20px; } .statIcon { width:42px; height:42px; } .tabs { padding:0 8px; gap:0; } .tabs > button { flex:1; padding:12px 6px; font-size:12px; white-space:normal; } .filters { margin:12px; } }
+.overview { gap:14px; background:transparent; border:none; padding:0 }
+.overview > div:nth-child(n) { background:white; padding:16px 20px; gap:12px; border:1px solid #d4e1f3; border-radius:10px; box-shadow:0 2px 5px #15376008; color:#1857d7 }
+.overview > div:nth-child(2) { color:#047c70 }
+.overview > div:nth-child(3) { color:#7041cc }
+.overview > div > div { flex:1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; min-width:0 }
+.overview p { color:#183456; font-weight:600; margin:0 }
+.overview strong { color:inherit; font-variant-numeric:tabular-nums }
+.overview .statIcon { width:44px; height:44px; border-radius:10px }
+.workspace .tabs[data-ui] { display:flex!important; justify-content:flex-start!important; background:white!important; padding:0 12px!important; overflow:auto; height:auto!important }
+.workspace .tabs button[data-ui] { padding:14px 12px!important; border-radius:0!important; background:white!important; font-weight:600 }
+.workspace .tabs button[data-state=active] { color:#1559d8!important; border-bottom:3px solid #1559d8!important }
+.filters > div { display:flex; flex-wrap:wrap; gap:12px; padding:14px; align-items:end }
+.filters > div > div { display:contents }
+.filters > div > div > div { flex:1 1 130px; min-width:0 }
+.filters > div > div:first-child > div:first-child { flex:2 1 240px }
+.filters > div > div:last-child > div:last-child { flex:0 0 auto }
+.filters :is(input,button) { height:36px }
+.workspace .table thead tr th { background:#15385e!important; color:white!important; border-color:#355678; height:42px; padding:8px 12px }
+.workspace .table td { padding:8px 12px; vertical-align:middle }
+.status::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:6px; background:currentColor }
+.pagination :is(button,select) { background:white; padding:6px 10px; border:1px solid #cfdded; border-radius:6px; color:#18406f }
+.pagination button:disabled { opacity:.5 }
+.pagination button:enabled:hover { background:#edf5ff; color:#1857d7 }
+.pagination button[aria-current] { background:#1857d7; color:white }
+@media(max-width:767px) {
+ .overview { gap:6px }
+ .overview > div:nth-child(n) { padding:6px 12px }
+ .overview .statIcon { width:32px; height:32px }
+ .filters { margin:8px }
+ .workspace .tabs button[data-ui] { font-size:12px; padding:10px 4px!important }
+}

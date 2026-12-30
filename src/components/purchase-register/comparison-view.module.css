@@ -31,3 +31,6 @@
 .viewTable thead tr:nth-child(2) th:nth-child(2){position:sticky;left:38px;z-index:6;}
 @media(max-width:767px){.viewTable thead tr:first-child th:first-child,.viewTable thead tr:nth-child(2) th:first-child,.viewTable thead tr:nth-child(2) th:nth-child(2){position:static;}}
 .viewTable tfoot tr:last-child td[data-highlight=true]{background:#e8f7ed;color:#14532d;}
+.dialog .header { background:linear-gradient(105deg,#edf5ff,#fff) }
+.viewTable thead tr:first-child th { background:#15385e; color:white; border-color:#406185 }
+.dialog .viewScroll { border-radius:7px }

@@ -89,12 +89,18 @@ const QuoteAmount = ({control,vendorIndex,itemIndex}: {control:any;vendorIndex:n
  return <div className={styles.amount}>{new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(amount)}</div>;
 };
 
+function ExtraCosts({control, index, edit}: {control: any; index: number; edit: () => void}) {
+    const costs = useWatch({control, name: 'vendors.' + index + '.additionalCosts'}) || [];
+    const amount = costs.reduce((sum: number, cost: {value?: number}) => sum + (Number(cost?.value) || 0), 0);
+    return <Button type="button" variant="ghost" onClick={edit}>Extra costs {new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR'}).format(amount)} · Edit</Button>;
+}
+
 const VendorTotal = ({ vendorIndex, control }: { vendorIndex: number; control: any }) => {
     const allVendors = useWatch({ control, name: 'vendors' }) || [];
     const vendor = allVendors[vendorIndex];
     const totals = allVendors.map((v: any) => (v?.quotes || []).reduce((sum: number,q: any) => sum+(Number(q.quantity)||0)*(Number(q.rate)||0)*(1+(Number(q.taxPercent)||0)/100),0)+(v?.additionalCosts || []).reduce((sum: number,c: any) => sum+(Number(c.value)||0),0));
     const total = (vendor?.quotes || []).reduce((sum: number, q: any) => sum + (Number(q.quantity) || 0) * (Number(q.rate) || 0) * (1 + (Number(q.taxPercent) || 0) / 100), 0) + (vendor?.additionalCosts || []).reduce((sum: number, c: any) => sum + (Number(c.value) || 0), 0);
-    return <div className={styles.vendorTotal}><span>Grand total{allVendors.length > 1 && total > 0 && totals.every((n: number) => n > 0) && total === Math.min(...totals) && <small className="block text-green-700">Lowest total</small>}</span><span>{new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR'}).format(total)}</span></div>;
+    return <div className={styles.vendorTotal}><span>Grand total incl. tax{allVendors.length > 1 && total > 0 && totals.every((n: number) => n > 0) && total === Math.min(...totals) && <small className="block text-green-700">Lowest total</small>}</span><span>{new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR'}).format(total)}</span></div>;
 };
 
 export default function CreateQuotationDialog({ isOpen, setIsOpen, existingQuotation }: { isOpen: boolean; setIsOpen: (open: boolean) => void; existingQuotation?: Quotation | null }) {
@@ -394,7 +400,7 @@ export default function CreateQuotationDialog({ isOpen, setIsOpen, existingQuota
                 <td className={styles.frozenNumber}><button type="button" aria-label={`Select item ${i+1}`} onClick={()=>{setSelectedRow(i);activeCell.current={row:i,column:0};}}>{i+1}</button></td><td className={styles.frozenDescription}>{renderCell(i,0)}</td><td>{renderCell(i,1)}</td>{!separateQuantities&&<td>{renderCell(i,2)}</td>}
                 {vendorFields.map((v,vi)=><ReactFragment key={v.id}>{(separateQuantities?['quantity','rate','taxPercent']:['rate','taxPercent']).map(key=><td key={key}>{renderCell(i,columns.findIndex(c=>c.vendor===vi&&c.key===key))}</td>)}<td className={styles.calculated}><QuoteAmount control={control} vendorIndex={vi} itemIndex={i}/></td></ReactFragment>)}
               </tr>)}</tbody>
-              {vendorFields.length>0&&<tfoot><tr><th colSpan={leftSpan}><div>All {itemFields.length} items · totals include tax</div><small>Additional costs included in grand totals</small></th>{vendorFields.map((v,vi)=><td key={v.id} colSpan={groupSpan}><Button type="button" variant="ghost" onClick={()=>setCostVendor(vi)}>Extra costs · Edit</Button><VendorTotal control={control} vendorIndex={vi}/></td>)}</tr></tfoot>}
+              {vendorFields.length>0&&<tfoot><tr><th colSpan={leftSpan}><div>All {itemFields.length} items · totals include tax</div><small>Additional costs included in grand totals</small></th>{vendorFields.map((v,vi)=><td key={v.id} colSpan={groupSpan}><ExtraCosts control={control} index={vi} edit={()=>setCostVendor(vi)} /><VendorTotal control={control} vendorIndex={vi}/></td>)}</tr></tfoot>}
             </table>
             {!itemFields.length&&<p className={styles.empty}>Add an item or paste rows from Excel to begin.</p>}
             {!vendorFields.length&&<p className={styles.empty}>Add a vendor to compare prices.</p>}

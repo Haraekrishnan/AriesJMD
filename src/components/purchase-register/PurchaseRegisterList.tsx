@@ -1,6 +1,8 @@
 
 'use client';
 
+import { RegisterPager, useRegisterPages } from './RegisterPager';
+import styles from './purchase-page.module.css';
 import React, { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/auth-provider';
 import { usePurchase } from '@/contexts/purchase-provider';
@@ -56,13 +58,14 @@ export default function PurchaseRegisterList({ registers }: PurchaseRegisterList
 
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
 
+    const pager = useRegisterPages(registers);
     if (registers.length === 0) {
         return <p className="text-center text-muted-foreground py-8">No purchase history found for the selected filters.</p>;
     }
     
     return (
         <>
-            <Table className="min-w-[760px]">
+            <div className={styles.tableWrap}><Table className={styles.table}>
                 <TableHeader>
                     <TableRow>
                         <TableHead>Date</TableHead>
@@ -74,7 +77,7 @@ export default function PurchaseRegisterList({ registers }: PurchaseRegisterList
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {registers.map(pr => {
+                    {registers.slice(pager.start, pager.end).map(pr => {
                         const vendor = vendors.find(v => v.id === pr.vendorId);
                         const poExists = !!pr.poNumber;
                         const canEditThisPo = user?.role === 'Admin' || (user?.role === 'Project Coordinator' && !poExists);
@@ -130,7 +133,8 @@ export default function PurchaseRegisterList({ registers }: PurchaseRegisterList
                         )
                     })}
                 </TableBody>
-            </Table>
+            </Table></div>
+            <RegisterPager pager={pager} label="purchases" />
             
              {viewingPurchase && (
                 <ViewPurchaseRegisterDialog

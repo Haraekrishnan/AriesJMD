@@ -70,3 +70,22 @@
  .footer > div { flex-basis:100%; }
  .footer button { flex:1; }
 }
+.dialog.dialog { bottom:auto!important; max-height:calc(100dvh - var(--sheet-top,12px) - 12px)!important }
+.dialog .form,.dialog .fieldset,.dialog .scroll { flex:0 1 auto }
+.dialog .header { background:linear-gradient(105deg,#edf5ff,#fff); flex-shrink:0 }
+.dialog .metadata input { border:1px solid #bacde6; border-radius:6px; padding:0 10px }
+.dialog .toolbar { padding:6px 16px 14px }
+.dialog .scroll { border-radius:7px; margin-bottom:14px }
+.table thead tr:first-child th { color:white; background:#15385e; border-color:#406185 }
+.vendorHeading button { color:white!important; background:transparent!important }
+.vendorHeading button:hover { background:#295584!important }
+.table tfoot td:has(.vendorTotal small) { background:#e4f8f0; border-top-color:#059669 }
+.vendorTotal small { width:fit-content; padding:3px 8px; border-radius:12px; background:#c0f1db; font-weight:600!important }
+.vendorTotal > span:last-child { font-size:16px }
+.dialog .footer { background:#f7faff }
+@media(max-height:600px), (max-width:700px) {
+ .dialog.dialog { overflow:auto }
+ .dialog .form,.dialog .fieldset { overflow:visible; flex:none }
+ .dialog .scroll { max-height:65dvh; flex:none }
+ .table tfoot { position:static }
+}

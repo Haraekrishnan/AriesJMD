@@ -1,6 +1,7 @@
 'use client';
 import RequestAttachmentControl from './RequestAttachmentControl';
 import { newestComparisonsFirst } from './quotation-order';
+import { RegisterPager, useRegisterPages } from './RegisterPager';
 import styles from './purchase-page.module.css';
 import { useState, useEffect, useMemo } from 'react';
 import type { Quotation, QuotationStatus } from '@/lib/types';
@@ -39,11 +40,9 @@ const statusOptions: QuotationStatus[] = ['Pending', 'Approved', 'PO Sent', 'Par
 
 export default function QuotationList({ quotations, onEdit }: { quotations: Quotation[], onEdit: (q: Quotation) => void }) {
     const orderedQuotations = useMemo(() => newestComparisonsFirst(quotations), [quotations]);
-    const [page, setPage] = useState(1);
+    const pager = useRegisterPages(quotations);
     const [deletingQuotation, setDeletingQuotation] = useState<Quotation | null>(null);
-    const pageCount = Math.max(1, Math.ceil(quotations.length / 8));
-    const currentPage = Math.min(page, pageCount);
-    useEffect(() => { setPage(1); }, [quotations]);
+
     const [viewingQuotation, setViewingQuotation] = useState<Quotation | null>(null);
     const { user, users, can } = useAuth();
     const { updateQuotation, deleteQuotation, setQuotationLock } = usePurchase();
@@ -101,17 +100,17 @@ export default function QuotationList({ quotations, onEdit }: { quotations: Quot
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {orderedQuotations.slice((currentPage - 1) * 8, currentPage * 8).map((q, index) => {
+                        {orderedQuotations.slice(pager.start, pager.end).map((q, index) => {
                             const creator = users.find(u => u.id === q.creatorId);
                             const canEditThis = can.manage_purchase_register && (!q.isLocked || user?.role === 'Admin');
 
                             return (
                                 <TableRow key={q.id}>
-                                    <TableCell>{(currentPage - 1) * 8 + index + 1}</TableCell>
+                                    <TableCell>{pager.start + index + 1}</TableCell>
                                     <TableCell className="font-medium whitespace-normal break-words">{q.title}</TableCell>
                                     <TableCell><span className="inline-flex items-center gap-2" title={q.requestNumber || 'Number allocation pending'}>{q.requestNumber || 'Assigning…'} <RequestAttachmentControl requestNumber={q.requestNumber} value={q.attachment}/> {q.isLocked && <Lock aria-label="Locked" className="h-3.5 w-3.5 text-amber-600" />}</span></TableCell>
                                     <TableCell>{creator?.name || "Unknown"}</TableCell>
-                                    <TableCell><span className="whitespace-nowrap">{format(parseISO(q.createdAt), "dd MMM yyyy")}</span><span className="block text-xs text-muted-foreground mt-1">{format(parseISO(q.createdAt), "p")}</span></TableCell>
+                                    <TableCell><span className="whitespace-nowrap">{format(parseISO(q.createdAt), "dd MMM yyyy")}</span><span className="inline-block text-xs text-muted-foreground ml-2">{format(parseISO(q.createdAt), "p")}</span></TableCell>
                                     <TableCell>
                                         {can.manage_purchase_register ? (
                                             <DropdownMenu>
@@ -151,7 +150,7 @@ export default function QuotationList({ quotations, onEdit }: { quotations: Quot
                     </TableBody>
                 </Table>
             </div>
-            <div className={styles.pagination}><span>Showing {(currentPage - 1) * 8 + 1}–{Math.min(currentPage * 8, quotations.length)} of {quotations.length} comparisons</span><div className="flex gap-2 items-center"><Button variant="outline" size="icon" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft className="h-4 w-4"/></Button><span className="text-sm">{currentPage} / {pageCount}</span><Button variant="outline" size="icon" aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><ChevronRight className="h-4 w-4"/></Button></div></div>
+            <RegisterPager pager={pager} label="comparisons" />
             <AlertDialog open={!!deletingQuotation} onOpenChange={open => { if (!open) setDeletingQuotation(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete comparison?</AlertDialogTitle><AlertDialogDescription>This will permanently delete “{deletingQuotation?.title}”. This action cannot be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (deletingQuotation && user?.role === 'Admin') handleDelete(deletingQuotation.id); setDeletingQuotation(null); }}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
             {viewingQuotation && (
                 <ViewQuotationDialog onEdit={onEdit}
