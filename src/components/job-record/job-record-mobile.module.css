@@ -19,9 +19,6 @@
 .plantTabs [role=tab] {border-radius:0!important;border-bottom:3px solid transparent;font-weight:600}
 .plantTabs [role=tab][data-state=active] {border-bottom-color:#185cdc!important;color:#185cdc!important;box-shadow:none!important;background:transparent!important}
 .dayNavigation {padding:12px 14px}
-.switcher {display:flex;margin-left:auto;background:#edf2f9;border-radius:8px;padding:3px}
-.switcher button {padding:8px 14px;font-size:13px;font-weight:600;color:#506682;border-radius:6px}
-.switcher button[aria-pressed=true] {background:white;color:#1556cf;box-shadow:0 1px 5px #19345b24}
 .viewport .table {border-collapse:separate;border-spacing:0}
 .viewport .table thead tr th {background:#17385d!important;color:white!important;border-color:#365676;height:50px;padding:6px;font-weight:600}
 .table th small {color:#d3e4f8}
@@ -38,13 +35,11 @@
  .viewport .table tr:not(:has(td[colspan]))>:nth-child(2) {left:90px!important;width:224px!important;min-width:224px!important;max-width:224px;white-space:normal!important;overflow-wrap:anywhere}
  .viewport .table tr:not(:has(td[colspan]))>:nth-child(3) {left:314px!important;width:126px!important;min-width:126px!important;max-width:126px;padding:6px!important;box-shadow:3px 0 6px #0d345414}
  .viewport .table td:nth-child(3) button[role=combobox] {width:112px}
- .viewport .table[data-totals=false] tr>:is([data-job-day],td:has(input[data-job-code])) {min-width:60px!important;width:60px;padding:0!important}
- .viewport .table[data-totals=true] tr>:nth-child(n+4):not([data-salary]) {min-width:92px!important;padding:6px;white-space:normal;overflow-wrap:anywhere}
+ .viewport .table tr>:is([data-job-day],td:has(input[data-job-code])) {min-width:60px!important;width:60px;padding:0!important}
+ .viewport .table [data-monthly] {min-width:92px!important;padding:6px;white-space:normal;overflow-wrap:anywhere}
  .table td[data-salary] {font-variant-numeric:tabular-nums}
 }
 @media(max-width:767px){
- .switcher {margin:0;width:100%}
- .switcher button {flex:1;padding:7px}
  .keyBar {gap:6px}
  .viewport .table [data-salary] {position:static}
 }
