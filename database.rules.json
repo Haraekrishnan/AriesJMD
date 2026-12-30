@@ -1,21 +1,8 @@
 {
   "rules": {
-    "agreementAccess": {
-      ".write": false,
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid && auth.token.email_verified === true"
-      }
-    },
-    "privateAgreements": {
-      ".read": "auth != null && auth.token.email_verified === true && root.child('agreementAccess').child(auth.uid).child('active').val() === true && (root.child('agreementAccess').child(auth.uid).child('role').val() === 'Admin' || root.child('agreementAccess').child(auth.uid).child('role').val() === 'Project Coordinator' || root.child('agreementAccess').child(auth.uid).child('role').val() === 'Document Controller')",
-      "$employee": {
-        ".write": "auth != null && auth.token.email_verified === true && root.child('agreementAccess').child(auth.uid).child('active').val() === true && (root.child('agreementAccess').child(auth.uid).child('role').val() === 'Admin' || root.child('agreementAccess').child(auth.uid).child('role').val() === 'Project Coordinator' || root.child('agreementAccess').child(auth.uid).child('role').val() === 'Document Controller') && newData.exists() && root.child('manpowerProfiles').child($employee).exists()",
-        ".validate": "newData.hasChildren()",
-        "$row": {
-          ".validate": "newData.hasChildren(['version','values','uid','userId','by','at']) && newData.child('values').hasChildren(['1','2','3','6','7']) && newData.child('uid').val() === auth.uid && newData.child('userId').val() === root.child('agreementAccess').child(auth.uid).child('portalId').val() && newData.child('at').val() === now && ((!data.exists() && newData.child('version').val() === 1) || newData.child('version').val() === data.child('version').val() + 1)"
-        }
-      }
-    },
+    "agreementPortal": {".read": false, ".write": false},
+    "privateAgreements": {".read": false, ".write": false},
+    "agreementAccess": {".read": false, ".write": false},
     "privateRecruitment": {
       "presence": {
         ".read": true,

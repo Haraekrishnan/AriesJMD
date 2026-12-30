@@ -2,24 +2,13 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  ref,
-  runTransaction,
-  serverTimestamp,
-  onValue,
-  getDatabase,
-  type Database,
-} from "firebase/database";
-import { rtdb } from "@/lib/rtdb";
-import { initializeApp, deleteApp } from "firebase/app";
-import {
-  initializeAuth,
-  inMemoryPersistence,
-  signInWithEmailAndPassword,
-} from "firebase/auth";
+  AgreementGate,
+  agreementRequest,
+} from "@/components/account/agreement-permissions";
 import { useAuth } from "@/contexts/auth-provider";
 import { useManpower } from "@/contexts/manpower-provider";
 import { useGeneral } from "@/contexts/general-provider";
-import { canManageLeave } from "@/lib/leave-register";
+
 import {
   headers,
   clipboardSheet,
@@ -46,148 +35,24 @@ const blank = (): Row => ({ id: crypto.randomUUID(), version: 0, v: empty() });
 const used = (r: Row) => r.v.some(Boolean);
 export default function Page() {
   const { user } = useAuth();
-  if (!user || !canManageLeave(user.role))
+  if (!user)
     return <p className="p-6">Agreement register access is restricted.</p>;
-  return <Access key={user.id + user.role} actor={user} />;
-}
-
-type Agreements = Record<string, Record<string, Entry>>;
-function Access({
-  actor,
-}: {
-  actor: { id: string; name: string; role: string; email: string };
-}) {
-  const [session, setSession] = useState<{
-    db: Database;
-    uid: string;
-    data: Agreements;
-  } | null>(null);
-  const [error, fail] = useState("");
-  const [waiting, wait] = useState(false);
-  const [connection, connect] = useState<ReturnType<
-    typeof openConnection
-  > | null>(null);
-  useEffect(() => {
-    const c = openConnection();
-    connect(c);
-    return () => {
-      c.closed = true;
-      c.stop();
-      void deleteApp(c.app);
-    };
-  }, []);
-  function openConnection() {
-    const app = initializeApp(
-      rtdb.app.options,
-      "agreements-" + crypto.randomUUID(),
-    );
-    return {
-      app,
-      auth: initializeAuth(app, { persistence: inMemoryPersistence }),
-      closed: false,
-      stop: () => {},
-    };
-  }
-  if (session) return <Register actor={actor} session={session} />;
   return (
-    <main className={css.page}>
-      <Link href="/manpower-list">← Manpower list</Link>
-      <form
-        className="mx-auto mt-10 max-w-md space-y-4 rounded-lg border bg-white p-6"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!connection || waiting) return;
-          const form = e.currentTarget;
-          const password = String(new FormData(form).get("password") || "");
-          form.reset();
-          wait(true);
-          fail("");
-          const denied = () => {
-            if (connection.closed) return;
-            connection.stop();
-            setSession(null);
-            wait(false);
-            fail(
-              "Access unavailable. Ask an administrator to check your Firebase sign-in and agreement access.",
-            );
-          };
-          try {
-            const { user } = await signInWithEmailAndPassword(
-              connection.auth,
-              actor.email,
-              password,
-            );
-            if (connection.closed) return;
-            const db = getDatabase(connection.app);
-            const off = onValue(
-              ref(db, "agreementAccess/" + user.uid),
-              (snap) => {
-                const grant = snap.val();
-                if (
-                  !user.emailVerified ||
-                  grant?.portalId !== actor.id ||
-                  grant?.role !== actor.role ||
-                  grant?.active !== true
-                ) {
-                  denied();
-                  return;
-                }
-                const stop = onValue(
-                  ref(db, "privateAgreements"),
-                  (snapshot) => {
-                    if (!connection.closed)
-                      setSession({
-                        db,
-                        uid: user.uid,
-                        data: snapshot.val() || {},
-                      });
-                  },
-                  denied,
-                );
-                const previous = connection.stop;
-                connection.stop = () => {
-                  previous();
-                  stop();
-                };
-              },
-              denied,
-            );
-            connection.stop = off;
-          } catch {
-            denied();
-          }
-        }}
-      >
-        <h1 className="text-xl font-semibold">Agreement Register</h1>
-        <p>
-          Sign in with your verified Firebase account for {actor.email}. Access
-          is limited to approved register users.
-        </p>
-        <label className="block">
-          Firebase password
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            className="block w-full rounded border p-2"
-          />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={!connection || waiting}>
-          {waiting ? "Checking access…" : "Open register"}
-        </button>
-      </form>
-    </main>
+    <AgreementGate key={user.id} id={user.id}>
+      {(session) => <Register actor={user} session={session} />}
+    </AgreementGate>
   );
 }
+type Agreements = Record<string, Record<string, Entry>>;
 function Register({
   actor,
   session,
 }: {
   actor: { id: string; name: string };
-  session: { db: Database; uid: string; data: Agreements };
+  session: { data: Agreements };
 }) {
+  const [records, updateRecords] = useState(session.data);
+  useEffect(() => updateRecords(session.data), [session.data]);
   const { manpowerProfiles: people } = useManpower();
   const { projects } = useGeneral();
   const [pending, set] = useState<Row[]>([]);
@@ -209,15 +74,14 @@ function Register({
     if (pending.some(used)) window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [pending]);
-  const saved: Row[] = Object.entries(session.data).flatMap(
-    ([owner, entries]) =>
-      Object.entries(entries).map(([id, a]) => ({
-        id,
-        owner,
-        version: a.version,
-        v: a.values,
-        audit: a.by + " · " + new Date(a.at).toLocaleString(),
-      })),
+  const saved: Row[] = Object.entries(records).flatMap(([owner, entries]) =>
+    Object.entries(entries).map(([id, a]) => ({
+      id,
+      owner,
+      version: a.version,
+      v: a.values,
+      audit: a.by + " · " + new Date(a.at).toLocaleString(),
+    })),
   );
   const dirty = new Set(pending.map((r) => r.id));
   const visible = saved
@@ -316,39 +180,11 @@ function Register({
         const p = matchPerson(row.v, people)!;
         if (row.owner && row.owner !== p.id)
           throw Error("Employee changed. Reload the register.");
-        const result = await runTransaction(
-          ref(session.db, "privateAgreements/" + p.id),
-          (current: Record<string, Entry> | null) => {
-            const entries = current || {};
-            if ((entries[row.id]?.version ?? 0) !== row.version) return;
-            if (
-              Object.entries(entries).some(
-                ([key, a]) =>
-                  key !== row.id &&
-                  a.values[6] === row.v[6] &&
-                  a.values[7] === row.v[7],
-              )
-            )
-              return;
-            return {
-              ...entries,
-              [row.id]: {
-                values: row.v,
-                version: row.version + 1,
-                by: actor.name,
-                uid: session.uid,
-                userId: actor.id,
-                at: serverTimestamp(),
-              },
-            };
-          },
-          { applyLocally: false },
-        );
-        if (!result.committed || !result.snapshot.exists())
-          throw Error(
-            row.v[1] +
-              " has a duplicate agreement, changed record or missing profile.",
-          );
+        const result = await agreementRequest(actor.id, "save", {
+          owner: p.id,
+          row,
+        });
+        updateRecords((prev) => ({ ...prev, [p.id]: result.entries }));
         count++;
         set((prev) => prev.filter((x) => x.id !== row.id));
       }

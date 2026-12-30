@@ -161,9 +161,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setAppStoredUserId, addActivityLog]);
 
   const logout = useCallback(() => {
+    if(storedUserId) void fetch('/api/agreements',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout',id:storedUserId})}).catch(()=>{});
     setAppStoredUserId(null);
     setUser(null);
-  }, [setAppStoredUserId]);
+  }, [setAppStoredUserId,storedUserId]);
   
   const prevUserRef = useRef<User | null>(null);
   useEffect(() => {
