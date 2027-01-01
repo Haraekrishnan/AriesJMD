@@ -26,8 +26,8 @@ test("portal session and role grants, revocation and locked accounts", async () 
     }),
     remove: async () => delete store[k],
     child: (x) => ref(k + "/" + x),
-    push: () => ({ key: "log" }),
-    get: async () => ({ val: () => store[k] }),
+    push: () => ({ key: "log",set:async()=>{} }),
+    get: async () => ({ val: () => store[k], exists: () => store[k] != null }),
     set: async (v) => (store[k] = v),
     update: async (v) =>
       Object.entries(v).forEach(([x, y]) => (store[k + "/" + x] = y)),
@@ -45,6 +45,18 @@ test("portal session and role grants, revocation and locked accounts", async () 
     "firebase-admin/database": { getDatabase: () => ({ ref }) },
     "@/lib/agreement-sheet": {},
   };
+  const helper = {};
+  new Function(
+    "require",
+    "exports",
+    ts.transpileModule(fs.readFileSync("src/lib/vendor-auth.ts", "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText,
+  )(require, helper);
+  mock["@/lib/vendor-auth"] = helper;
   const mod = {};
   const src = fs.readFileSync("src/app/api/agreements/route.ts", "utf8");
   new Function(
@@ -81,10 +93,31 @@ test("portal session and role grants, revocation and locked accounts", async () 
       }),
     );
     assert.equal(r.status, status, id + action);
+    if (id === "vendor" && status === 200) {
+      assert.equal((await r.json()).landing, "/vendor");
+      assert.ok(r.cookies.get("aries-vendor-session")?.value);
+      assert.ok(!r.cookies.get("aries-register-session")?.value);
+    }
     if (r.headers.has("set-cookie"))
       cookies[id] = r.headers.get("set-cookie").split(";")[0];
   }
 
+  const vendor = {
+    ...helper.encode("demo-supplier"),
+    enabled: true,
+    version: 1,
+  };
+  store[
+    "agreementPortal/vendorDesk/directory/users/" +
+      helper.hash("vendor@example.org")
+  ] = vendor;
+  await call("vendor", "login", 401, { password: "wrong" });
+  await call("vendor", "login", 200, {
+    password: "demo-supplier",
+    email: "Vendor@example.org",
+  });
+  vendor.enabled = false;
+  await call("vendor", "login", 401, { password: "demo-supplier" });
   store.roles = { staff: { name: "Staff", permissions: ["view_all"] } };
 
   for (const id of ["a", "b"]) {

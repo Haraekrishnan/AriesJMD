@@ -1,5 +1,6 @@
 'use client';
 import styles from '@/components/account/account.module.css';
+import VendorDesk from '@/components/VendorDesk';
 import { useAuth } from '@/contexts/auth-provider';
 import { useGeneral } from '@/contexts/general-provider';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter, CardDescription } from '@/components/ui/card';
@@ -72,6 +73,7 @@ export default function AccountPage() {
   const sections = [
     { id: 'profile', label: 'My profile', allowed: true },
     { id: 'users', label: 'Users', allowed: can?.manage_users },
+    { id: 'vendors', label: 'Vendor users', allowed: user?.role === 'Admin' },
     { id: 'roles', label: 'Roles & permissions', allowed: can?.manage_roles || user?.role === 'Admin' },
     { id: 'projects', label: 'Projects', allowed: can?.manage_projects },
     { id: 'unlocks', label: `Unlock requests (${unlockRequests.filter(r => r.status === 'pending').length})`, allowed: can?.manage_user_lock_status },
@@ -271,6 +273,7 @@ export default function AccountPage() {
           </button>
         ))}
       </nav>
+      {selectedSection === "vendors" && user?.role === "Admin" && <div id="account-panel-vendors"><VendorDesk company admin /></div>}
       <form id="account-panel-profile" hidden={selectedSection !== 'profile'} onSubmit={handleProfileSave}>
         <div className={styles.profileGrid}>
           <div className="lg:col-span-1 space-y-8">

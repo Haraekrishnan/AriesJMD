@@ -1,3 +1,5 @@
+import { getAuth } from "firebase-admin/auth";
+import { vendorLogin } from "@/lib/vendor-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes, createHash } from "node:crypto";
 import { getApps, initializeApp, cert } from "firebase-admin/app";
@@ -70,6 +72,10 @@ export async function POST(req: NextRequest) {
     if (["login", "requestReset", "reset"].includes(action)) {
       if (typeof email !== "string" || !email.trim())
         return error("Invalid account");
+      if(action==="login"){
+        const vendor=await vendorLogin(root,email,password,req.cookies.get("aries-register-session")?.value)
+        if(vendor)return vendor
+      }
       const users =
         (
           await db
@@ -141,7 +147,7 @@ export async function POST(req: NextRequest) {
       );
       if (!result.committed || result.snapshot.exists())
         return error("Invalid or expired code");
-      await credRef.set({ ...encode(password), rotated: true });
+      await credRef.set({ ...encode(password), changedAt:now, rotated: true });
       return ok();
     }
     if (action === "login") {
@@ -161,6 +167,7 @@ export async function POST(req: NextRequest) {
       await root
         .child("roleSessions/" + hash(secret))
         .set({ id, binding: hash(cred.digest), until: now + 86400000 });
+      await db.ref("activityLogs").push().set({userId:id,action:"User Logged In",timestamp:new Date(now).toISOString()});
       const res = NextResponse.json({
         user: { ...account, id, password: undefined },
       });
@@ -186,9 +193,20 @@ export async function POST(req: NextRequest) {
       return error("Sign out and sign back into the portal.", 401);
     if (action === "logout") {
       await sessions.remove();
+      await db.ref("activityLogs").push().set({userId:id,action:"User Logged Out",timestamp:new Date(now).toISOString()});
       return ok();
     }
     if (action === "session") return ok();
+    if (action === "databaseSession") {
+      if(!["active","locked"].includes(account.status))return error("Account restricted");
+      const app = getApps().find(a=>a.name==="agreement-server")!;
+      const databaseToken = await getAuth(app).createCustomToken("aries-"+hash(id),{
+        employeeId:id, portalSession:hash(token!), employeeUntil:session.until,
+        activeEmployee:account.status==="active",
+      });
+      return NextResponse.json({ databaseToken, locked:account.status==="locked", until:session.until },
+        {headers:{"Cache-Control":"private, no-store"}});
+    }
     if (account.status !== "active") return error("Account restricted");
     const definitions = (await db.ref("roles").get()).val() || {};
     const roles = Object.values<{ name: string; permissions?: string[] }>(
@@ -276,6 +294,7 @@ export async function POST(req: NextRequest) {
             ? ["status"]
             : [];
       if (!allowed.length) return error("Permission denied");
+      if(typeof changes.email==="string" && (await root.child("vendorDesk/directory/users/"+hash(changes.email.trim().toLowerCase())).get()).exists())return error("Email reserved for a vendor");
       const patch: Record<string, any> = {};
       for (const k of allowed)
         if (Object.hasOwn(changes, k))
@@ -297,7 +316,7 @@ export async function POST(req: NextRequest) {
           return error("Use at least eight characters");
         patch["agreementPortal/credentials/" + target] = {
           ...encode(changes.password),
-          rotated: true,
+          changedAt:now, rotated: true,
         };
       }
       if (!Object.keys(patch).length) return error("Permission denied");

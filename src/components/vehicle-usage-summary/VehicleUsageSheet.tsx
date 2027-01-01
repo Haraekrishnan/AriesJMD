@@ -1,4 +1,5 @@
 'use client';
+import VendorDesk from '../VendorDesk';
 import React, { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/auth-provider';
 import { useGeneral } from '@/contexts/general-provider';
@@ -110,6 +111,8 @@ export function VehicleDataRow({ vehicle, currentMonth, vehicleRecord }: { vehic
 }
 
 export default function VehicleUsageSheet() {
+    const {user, can} = useAuth();
+    const [review, setReview] = useState(false);
     const { vehicles } = useGeneral();
     const { vehicleUsageRecords } = usePlanner();
     const [currentMonth, setCurrentMonth] = useState(startOfMonth(new Date()));
@@ -143,6 +146,10 @@ export default function VehicleUsageSheet() {
           <Button variant="outline" size="icon" aria-label="Next month" onClick={() => changeMonth(1)} disabled={currentMonth >= startOfMonth(new Date())}><ChevronRight size={16} /></Button>
         </div>
       </header>
+      {(user?.role === "Admin" || can?.manage_vehicle_usage) && <>
+        <Button variant="outline" onClick={() => setReview(!review)}>{review ? "Hide vendor records" : "Vendor logs & attachments"}</Button>
+        {review && <VendorDesk key={format(currentMonth,"yyyy-MM")} company initialMonth={format(currentMonth,"yyyy-MM")} />}
+      </>}
       <div className={styles.summary} aria-label="Selected month totals">
         {stats.map(stat => <div key={stat.label} className={styles.stat + ' ' + styles[stat.tone]}><stat.icon size={24} /><div><span>{stat.label}</span><strong>{stat.count}</strong></div></div>)}
       </div>

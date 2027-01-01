@@ -62,6 +62,7 @@ export function LoginForm() {
     setIsLoading(true);
     const result = await login(data.email, data.password);
     
+    if (result.vendor) return;
     if (result.success && result.user) {
         if (result.user.status === 'locked' || result.user.status === 'deactivated') {
             router.replace('/status');

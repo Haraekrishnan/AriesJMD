@@ -4,7 +4,8 @@
 import React, { createContext, useContext, ReactNode, useState, useEffect, useCallback, Dispatch, SetStateAction, useMemo, useRef } from 'react';
 import { type DecorationTheme, User, RoleDefinition, Permission, ALL_PERMISSIONS, PasswordResetRequest, UnlockRequest, Feedback, FeedbackStatus, DailyPlannerComment, PlannerEvent, Role, NotificationSettings } from '@/lib/types';
 import { useRouter } from 'next/navigation';
-import { rtdb } from '@/lib/rtdb';
+import { inMemoryPersistence, setPersistence, signInWithCustomToken, signOut } from 'firebase/auth';
+import { auth, rtdb } from '@/lib/rtdb';
 import { ref, onValue, get, query, orderByChild, equalTo, update, push, set, remove } from 'firebase/database';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { visibleEvents } from '@/components/planner/planner-visibility';
@@ -30,7 +31,7 @@ type AuthContextType = {
   activeTheme: DecorationTheme;
   plannerNotificationCount: number;
 
-  login: (email: string, pass: string) => Promise<{ success: boolean; user?: User }>;
+  login: (email: string, pass: string) => Promise<{ success: boolean; vendor?: boolean; user?: User }>;
   logout: () => void;
   updateProfile: (name: string, email: string, avatarFile: File | null, password?: string, signatureFile?: File | null) => Promise<boolean>;
   requestPasswordReset: (email: string) => Promise<boolean>;
@@ -143,14 +144,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async(email:string,pass:string)=>{
     setLoading(true)
     const result=await portal('login',{email,password:pass})
+    if(result?.landing==='/vendor'){
+      await signOut(auth).catch(()=>{})
+      setAppStoredUserId(null)
+      setUser(null)
+      window.location.replace('/vendor')
+      return {success:true,vendor:true}
+    }
     setLoading(false)
     if(!result?.user)return {success:false}
     const foundUser:User=result.user
-    setAppStoredUserId(foundUser.id);setUser(foundUser)
-    addActivityLog(foundUser.id,'User Logged In')
+    setAppStoredUserId(foundUser.id)
     return {success:true,user:foundUser}
   },[portal,setAppStoredUserId,addActivityLog])
   const logout = useCallback(() => {
+    void signOut(auth).catch(()=>{})
     if(storedUserId) void fetch('/api/agreements',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout',id:storedUserId})}).catch(()=>{});
     setAppStoredUserId(null);
     setUser(null);
@@ -159,7 +167,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const prevUserRef = useRef<User | null>(null);
   useEffect(() => {
     if (prevUserRef.current && !user) {
-      addActivityLog(prevUserRef.current.id, 'User Logged Out');
       router.replace('/login');
     }
     prevUserRef.current = user;
@@ -377,10 +384,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     if (storedUserId) setLoading(true);
     const unsubscribers = [
-      createDataListener('users', setUsersById),
-      createDataListener('roles', setRolesById),
-      createDataListener('passwordResetRequests', setPasswordResetRequestsById),
-      createDataListener('unlockRequests', setUnlockRequestsById),
       onValue(ref(rtdb, 'branding'), (snapshot) => {
         const data = snapshot.val();
         if (data) {
@@ -405,23 +408,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return newTheme;
         });
       }),
-      createDataListener('plannerEvents', setPlannerEventsById),
-      createDataListener('dailyPlannerComments', setDailyPlannerCommentsById),
     ];
 
     if (!storedUserId) {
         setLoading(false);
     } else {
       let stop=()=>{}
-      void fetch('/api/agreements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session',id:storedUserId})}).then(response=>{
+      void fetch('/api/agreements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'databaseSession',id:storedUserId})}).then(async response=>{
       if(!active)return
       if(response.status===401||response.status===403){logout();setLoading(false);return}
       if(!response.ok)throw Error()
+      const {databaseToken,locked,until}=await response.json()
+      if(!active)return
+      await setPersistence(auth,inMemoryPersistence)
+      if(!active)return
+      await signInWithCustomToken(auth,databaseToken)
+      if(!active)return
+      const timer=setTimeout(logout,Math.max(0,until-Date.now()))
+      unsubscribers.push(()=>clearTimeout(timer))
+      if(locked){
+        unsubscribers.push(onValue(query(ref(rtdb,'unlockRequests'),orderByChild('userId'),equalTo(storedUserId)),snap=>setUnlockRequestsById(snap.val()||{})))
+      }else unsubscribers.push(
+        createDataListener('users', setUsersById),
+        createDataListener('roles', setRolesById),
+        createDataListener('passwordResetRequests', setPasswordResetRequestsById),
+        createDataListener('unlockRequests', setUnlockRequestsById),
+        createDataListener('plannerEvents', setPlannerEventsById),
+        createDataListener('dailyPlannerComments', setDailyPlannerCommentsById),
+      );
       const userRef = ref(rtdb, `users/${storedUserId}`);
       const unsubscribeUser = onValue(userRef, (snapshot) => {
         if (!active) return;
         if(snapshot.exists()) {
           const userData = { id: snapshot.key!, ...snapshot.val() };
+          if(locked !== (userData.status==="locked")){window.location.reload();return}
           setUser(currentUser => {
             if (JSON.stringify(currentUser) === JSON.stringify(userData)) {
               return currentUser;
@@ -432,7 +452,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           logout();
         }
         setLoading(false);
-      });
+      },()=>{if(active)logout()});
       stop=unsubscribeUser
       }).catch(()=>{if(active){setAppStoredUserId(null);setUser(null);setLoading(false)}})
       unsubscribers.push(()=>stop())

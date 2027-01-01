@@ -16,6 +16,16 @@ import { EhsProvider, useEhs } from './ehs-provider';
 export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
+      <EmployeeWorkspace>{children}</EmployeeWorkspace>
+    </AuthProvider>
+  );
+}
+
+function EmployeeWorkspace({children}:{children:ReactNode}){
+  const {user,loading}=useAuth()
+  // Mount the application layout for its redirects, but never subscribe to employee data before verification.
+  if(loading || !user || user.status!=="active") return <>{children}</>
+  return (
       <GeneralProvider>
         <ManpowerProvider>
             <ConsumableProvider>
@@ -39,7 +49,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
             </ConsumableProvider>
         </ManpowerProvider>
       </GeneralProvider>
-    </AuthProvider>
   );
 }
 
