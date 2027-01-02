@@ -40,6 +40,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import "./supplier-a2.css";
+import AllocationMonth, { fromSupplier } from "./AllocationMonth";
 type Row = Record<string, any>;
 const money = (n: number) =>
   "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -1358,107 +1359,127 @@ export default function SupplierWorkspace({
             )}
             {page === allocation && current && (
               <>
-                <section className="panel space">
-                  <div className="bar tools">
-                    <h2>Daily duty log</h2>
-                    <div className="group">
-                      {chooseDay}
-                      {searchBox}
-                      <button
-                        className="primary"
-                        onClick={() => show("Add attachment")}
-                      >
-                        <Paperclip /> Add attachment
-                      </button>
+                <AllocationMonth
+                  key={month}
+                  month={month}
+                  rows={fromSupplier(data)}
+                  query={query}
+                  inspect={(r, d) => {
+                    choose(r.id);
+                    date(d);
+                  }}
+                  edit={(r, d) => {
+                    date(d);
+                    work(r, "Mark allocation");
+                  }}
+                  save={(fields) => run("mark", fields)}
+                />
+                <details className="panel pad space">
+                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+                    Daily duty log, attachments and monthly details
+                  </summary>
+                  <section className="panel space">
+                    <div className="bar tools">
+                      <h2>Daily duty log</h2>
+                      <div className="group">
+                        {chooseDay}
+                        {searchBox}
+                        <button
+                          className="primary"
+                          onClick={() => show("Add attachment")}
+                        >
+                          <Paperclip /> Add attachment
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <Table
-                    heads={[
-                      unit,
-                      ...(fleet ? ["Driver", "Start km", "End km"] : []),
-                      "Site",
-                      "Duty status",
-                      "Remarks",
-                      "Action",
-                    ]}
-                    rows={matches.map((s) => {
-                      const d = s.log.find((e: Row) => e.day === day);
-                      return [
-                        <b>{s.label}</b>,
-                        ...(fleet
-                          ? [
-                              d?.driver || s.driver || "—",
-                              d?.start || "—",
-                              d?.end || "—",
-                            ]
-                          : []),
-                        d?.site || p.area,
-                        pill(d?.status || "Unmarked", d ? "green" : ""),
-                        d?.note || "—",
+                    <Table
+                      heads={[
+                        unit,
+                        ...(fleet ? ["Driver", "Start km", "End km"] : []),
+                        "Site",
+                        "Duty status",
+                        "Remarks",
+                        "Action",
+                      ]}
+                      rows={matches.map((s) => {
+                        const d = s.log.find((e: Row) => e.day === day);
+                        return [
+                          <b>{s.label}</b>,
+                          ...(fleet
+                            ? [
+                                d?.driver || s.driver || "—",
+                                d?.start || "—",
+                                d?.end || "—",
+                              ]
+                            : []),
+                          d?.site || p.area,
+                          pill(d?.status || "Unmarked", d ? "green" : ""),
+                          d?.note || "—",
+                          <button
+                            className="link"
+                            onClick={() =>
+                              work(
+                                s,
+                                s.complete || (s.f && s.state !== 3)
+                                  ? "Sheet details"
+                                  : "Mark allocation",
+                              )
+                            }
+                          >
+                            {s.complete || (s.f && s.state !== 3)
+                              ? "View"
+                              : d
+                                ? "Edit"
+                                : "Mark allocation"}
+                            <ChevronRight />
+                          </button>,
+                        ];
+                      })}
+                    />
+                  </section>
+                  <section className="panel space">
+                    <div className="bar tools">
+                      <h2>Monthly log · {current.label}</h2>
+                      {choice}
+                    </div>
+                    <Table
+                      heads={[
+                        "Date",
+                        "Status",
+                        "Assignment",
+                        "Remarks",
+                        ...(fleet ? ["Driver", "Start km", "End km"] : []),
+                        "Recorded by",
+                        "Updated",
+                        "Action",
+                      ]}
+                      rows={current.log.map((d: Row) => [
+                        d.day,
+                        d.status,
+                        d.site,
+                        d.note,
+                        ...(fleet ? [d.driver, d.start, d.end] : []),
+                        d.actor,
+                        format(d.at),
                         <button
                           className="link"
-                          onClick={() =>
-                            work(
-                              s,
-                              s.complete || (s.f && s.state !== 3)
+                          onClick={() => {
+                            date(d.day);
+                            show(
+                              current.complete || [1, 2].includes(current.state)
                                 ? "Sheet details"
                                 : "Mark allocation",
-                            )
-                          }
+                            );
+                          }}
                         >
-                          {s.complete || (s.f && s.state !== 3)
-                            ? "View"
-                            : d
-                              ? "Edit"
-                              : "Mark allocation"}
-                          <ChevronRight />
+                          {current.complete || [1, 2].includes(current.state)
+                            ? "View sheet"
+                            : "Edit duty"}
                         </button>,
-                      ];
-                    })}
-                  />
-                </section>
-                <section className="panel space">
-                  <div className="bar tools">
-                    <h2>Monthly log · {current.label}</h2>
-                    {choice}
-                  </div>
-                  <Table
-                    heads={[
-                      "Date",
-                      "Status",
-                      "Assignment",
-                      "Remarks",
-                      ...(fleet ? ["Driver", "Start km", "End km"] : []),
-                      "Recorded by",
-                      "Updated",
-                      "Action",
-                    ]}
-                    rows={current.log.map((d: Row) => [
-                      d.day,
-                      d.status,
-                      d.site,
-                      d.note,
-                      ...(fleet ? [d.driver, d.start, d.end] : []),
-                      d.actor,
-                      format(d.at),
-                      <button
-                        className="link"
-                        onClick={() => {
-                          date(d.day);
-                          show(
-                            current.complete || [1, 2].includes(current.state)
-                              ? "Sheet details"
-                              : "Mark allocation",
-                          );
-                        }}
-                      >
-                        {current.complete || [1, 2].includes(current.state)
-                          ? "View sheet"
-                          : "Edit duty"}
-                      </button>,
-                    ])}
-                  />
-                </section>
+                      ])}
+                    />
+                  </section>
+                </details>
               </>
             )}
             {commercial && (
@@ -1945,7 +1966,7 @@ export default function SupplierWorkspace({
                     ],
                     [
                       "How do I log an allocation?",
-                      "Select a date in Daily allocation, choose Mark allocation and save the duty details. Completed sheets are locked.",
+                      "Select a monthly cell and choose a duty code, or use Edit duty details for readings and notes. Completed sheets are locked.",
                     ],
                   ].map(([q, a]) => (
                     <details key={q} className="line">
@@ -2144,6 +2165,9 @@ export default function SupplierWorkspace({
                     "On duty",
                     "Completed",
                     "Off duty",
+                    "Weekly off",
+                    "Maintenance",
+                    "Standby",
                     "Unavailable",
                   ].map((x) => (
                     <option key={x}>{x}</option>

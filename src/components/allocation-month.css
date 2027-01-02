@@ -1,0 +1,167 @@
+.amGrid {
+  background: white;
+  border: 1px solid #d8e2ee;
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  margin: 14px 0;
+  color: #18314d;
+  font:
+    13px/1.45 Arial,
+    sans-serif;
+}
+.amGrid .amTools,
+.amGrid .amLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px;
+  gap: 10px;
+}
+.amGrid .amTools strong {
+  margin-right: auto;
+  font-size: 15px;
+}
+.amGrid .amLegend {
+  border-bottom: 1px solid #dde6ef;
+  font-size: 12px;
+}
+.amGrid .amLegend strong {
+  margin-left: auto;
+}
+.amGrid .amLegend b {
+  display: inline-block;
+  text-align: center;
+  padding: 2px;
+  width: 20px;
+}
+.amGrid .amDetails {
+  width: 100%;
+  overflow-wrap: anywhere;
+  color: #45617f;
+}
+.amGrid .amScroll {
+  overflow: auto;
+  max-height: 54vh;
+}
+.amGrid .amScroll table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  white-space: nowrap;
+  table-layout: auto;
+}
+.amGrid .amScroll table :is(th, td) {
+  padding: 0;
+  text-align: center;
+  border: none;
+  border-right: 1px solid #dbe4ee;
+  border-bottom: 1px solid #dbe4ee;
+  min-width: 26px;
+  height: 36px;
+  background: white;
+  color: #203650;
+}
+.amGrid .amScroll table th {
+  position: sticky;
+  top: 0;
+  background: #35475a;
+  color: white;
+  z-index: 2;
+  height: 44px;
+}
+.amGrid .amScroll table small {
+  display: block;
+  color: inherit;
+  font-size: 10px;
+  opacity: 0.86;
+}
+.amGrid .amScroll table :is(td, th):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  padding: 6px 10px;
+  min-width: 158px;
+  max-width: 220px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.amGrid .amScroll table th:first-child {
+  z-index: 3;
+}
+.amGrid .amScroll table :is(td, th):nth-last-child(-n + 2) {
+  padding: 0 8px;
+  font-weight: bold;
+}
+.amGrid .amScroll table td button {
+  display: block;
+  width: 100%;
+  min-width: 25px;
+  min-height: 32px;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  background: #fff;
+  color: #8496ab;
+  font: 600 12px Arial;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  box-shadow: none;
+}
+.amGrid.amGrid
+  .amScroll
+  table
+  td
+  button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  outline: 2px solid #126bdd;
+  outline-offset: -2px;
+}
+.amGrid.amGrid [data-mark="D"] {
+  background: #dcf4ee !important;
+  color: #006657 !important;
+}
+.amGrid.amGrid [data-mark="O"] {
+  background: #e9eef4 !important;
+  color: #455a73 !important;
+}
+.amGrid.amGrid [data-mark="M"] {
+  background: #ffe9ca !important;
+  color: #914606 !important;
+}
+.amGrid.amGrid [data-mark="S"] {
+  background: #dbeaff !important;
+  color: #1b4ea8 !important;
+}
+.amGrid.amGrid [data-mark="A"] {
+  background: #eee6ff !important;
+  color: #67409f !important;
+}
+.amGrid.amGrid [data-mark="U"] {
+  background: #fee5e5 !important;
+  color: #a61d2c !important;
+}
+.amGrid .amTools button,
+.amGrid .amTools select {
+  border: 1px solid #cddae8;
+  padding: 7px 10px;
+  min-height: 32px;
+  border-radius: 5px;
+  background: white;
+  color: #134c93;
+  cursor: pointer;
+}
+@media (max-width: 680px) {
+  .amGrid .amScroll table :is(td, th):first-child {
+    min-width: 106px;
+    max-width: 110px;
+  }
+  .amGrid .amScroll table td button {
+    min-width: 36px;
+    min-height: 38px;
+  }
+}

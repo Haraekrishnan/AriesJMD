@@ -202,6 +202,8 @@ export async function POST(req: NextRequest) {
                 name: o.name,
                 area: o.area,
                 category: o.category,
+                assets: o.assets || {},
+                history: m.history || {},
                 assignments: Object.keys(o.assets || {}).length,
                 entries: Object.keys(m.days || {}).length,
                 days: list(m.days),
@@ -575,6 +577,9 @@ export async function POST(req: NextRequest) {
             "On duty",
             "Completed",
             "Off duty",
+            "Weekly off",
+            "Maintenance",
+            "Standby",
             "Unavailable",
           ].includes(b.status)
         )

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import VendorDesk from "@/components/VendorDesk";
 import "./review.css";
+import AllocationMonth, { fromQueue } from "@/components/AllocationMonth";
 type Row = Record<string, any>;
 const money = (v: any) =>
   typeof v === "number"
@@ -734,6 +735,14 @@ export default function VendorReview() {
                       </button>
                     )}
                   </div>
+                  {page === 2 && (
+                    <AllocationMonth
+                      key={month + org}
+                      month={month}
+                      rows={fromQueue(os)}
+                      query={q}
+                    />
+                  )}
                   <div className="vrScroll">
                     <table>
                       <thead>

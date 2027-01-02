@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import SupplierWorkspace, { TicketThread } from "./SupplierWorkspace";
+import AllocationMonth, { fromSupplier } from "./AllocationMonth";
 import styles from "./VendorDesk.module.css";
 
 const endpoint = "/api/agreements/vendors";
@@ -679,6 +680,17 @@ export default function VendorDesk({
               </section>
               {page === 1 && (
                 <>
+                  {company && (
+                    <AllocationMonth
+                      key={org + month}
+                      month={month}
+                      rows={fromSupplier(data)}
+                      inspect={(r, d) => {
+                        choose(r.id);
+                        date(d);
+                      }}
+                    />
+                  )}
                   {!company && !s.complete && !invoice && (
                     <section>
                       <h2>Mark daily allocation</h2>

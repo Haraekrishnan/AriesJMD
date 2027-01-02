@@ -131,6 +131,26 @@ test("separate vendor session, scoped daily logs, locked usage, Dropbox and revi
   await call("mark", { status: "On duty", start: "12", end: "42" });
   assert.equal((await call("load", {}, 200, true)).days[0].end, "42");
   await call("mark", { status: "Allocated" }, 409);
+  const before = structuredClone(store.agreementPortal.vendorDesk.records);
+  for (const [i, status] of [
+    "Weekly off",
+    "Maintenance",
+    "Standby",
+  ].entries()) {
+    await call("mark", { status, version: i + 1, day: "2027-01-0" + (i + 2) });
+  }
+  const report = (await call("queue", {}, 200, true)).records.find(
+    (r) => r.id === "one",
+  );
+  assert.ok(report.assets.van);
+  assert.deepEqual(report.days.map((d) => d.status).sort(), [
+    "Maintenance",
+    "On duty",
+    "Standby",
+    "Weekly off",
+  ]);
+  await call("mark", { version: 4, status: "Standby" }, 403, true);
+  store.agreementPortal.vendorDesk.records = before;
   const pi = {
     version: 1,
     reference: "TEST",
