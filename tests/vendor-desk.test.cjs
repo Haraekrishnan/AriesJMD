@@ -131,7 +131,7 @@ test("separate vendor session, scoped daily logs, locked usage, Dropbox and revi
   await call("mark", { status: "On duty", start: "12", end: "42" });
   assert.equal((await call("load", {}, 200, true)).days[0].end, "42");
   await call("mark", { status: "Allocated" }, 409);
-  const pi = { version: 1, reference: "TEST", kind: "Proforma" };
+  const pi = { version: 1, reference: "TEST", amount:"42000", kind: "Proforma" };
   await call("attach", pi, 400);
   assert.equal(uploads, 0);
   store.vehicleUsageRecords["2027-01"].records.van.isLocked = true;
@@ -158,6 +158,11 @@ test("separate vendor session, scoped daily logs, locked usage, Dropbox and revi
     (await call("load")).files.find((f) => f.id === revised.id).status,
     "Approved",
   );
+  assert.equal((await call("load")).trend.at(-1).approved,42000);
+  await call("ticket",{version:5,topic:"Operations",subject:"Test",note:"Question"});
+  const ticket=(await call("load",{},200,true)).tickets[0];
+  await call("reply",{version:6,id:ticket.id,note:"Answer"},200,true);
+  assert.ok((await call("load")).events.some(e=>e.ticket===ticket.id && e.note==="Answer"));
   await call("toggle", { email: account.email }, 200, true);
   await call("load", {}, 401);
 });

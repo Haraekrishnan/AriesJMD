@@ -12,6 +12,7 @@ import {
   LogOut,
   RefreshCw,
 } from "lucide-react";
+import SupplierWorkspace, { TicketThread } from "./SupplierWorkspace";
 import styles from "./VendorDesk.module.css";
 
 const endpoint = "/api/agreements/vendors";
@@ -308,7 +309,7 @@ export default function VendorDesk({
     [day, date] = useState(today().startsWith(month) ? today() : month + "-01"),
     [busy, setBusy] = useState(false),
     [notice, tell] = useState(""),
-    [kind, setKind] = useState("Duty slip");
+    [kind, setKind] = useState(company ? "Purchase order" : "Duty slip");
   const [signedOut, setSignedOut] = useState(false);
   const seq = useRef(0);
   async function load() {
@@ -329,7 +330,7 @@ export default function VendorDesk({
       }
       const result = await api({ action: "load", org: id, month, company });
       if (n === seq.current) {
-        setData(result);
+        setData({...result, loadedMonth:month});
         choose((old) =>
           result.summaries.some((s: any) => s.id === old)
             ? old
@@ -347,7 +348,7 @@ export default function VendorDesk({
     }
   }
   useEffect(() => {
-    setData(undefined);
+    if (company) setData(undefined);
     tell("");
     void load();
     return () => {
@@ -424,8 +425,37 @@ export default function VendorDesk({
       <p>No entries this month.</p>
     );
   }
+  if (!company && data && data.loadedMonth !== month && !busy && notice) return <div role='alert'>{notice} <button onClick={()=>load()}>Retry</button></div>;
+  if (!company && data)
+    return (
+      <SupplierWorkspace
+        {...{
+          data,
+          run,
+          month,
+          setMonth,
+          day,
+          date,
+          asset,
+          choose,
+          busy,
+          notice,
+        }}
+        refresh={load}
+        logout={async () => {
+          await api({ action: "logout" });
+          location.replace("/");
+        }}
+      />
+    );
   if (!company && signedOut) return <VendorLogin />;
-  if (!company && !data && !notice) return <main className={styles.desk}><header>{brand}</header><p role="status">Opening supplier workspace…</p></main>;
+  if (!company && !data && !notice)
+    return (
+      <main className={styles.desk}>
+        <header>{brand}</header>
+        <p role="status">Opening supplier workspace…</p>
+      </main>
+    );
   return (
     <div className={styles.desk}>
       {!company && (
@@ -785,7 +815,9 @@ export default function VendorDesk({
                   )}
                 </section>
               )}
-              {!company && (page !== 2 || (s.complete && !invoice)) && (
+              {(company
+                ? page === 3
+                : page !== 2 || (s.complete && !invoice)) && (
                 <section>
                   <h2>{page === 2 ? "Submit proforma" : "Add attachment"}</h2>
                   <form
@@ -810,8 +842,12 @@ export default function VendorDesk({
                           value={kind}
                           onChange={(e) => setKind(e.target.value)}
                         >
-                          <option>Duty slip</option>
-                          <option>Other</option>
+                          {(company
+                            ? ["Purchase order", "Contract", "Payment advice"]
+                            : ["Duty slip", "Other"]
+                          ).map((k) => (
+                            <option key={k}>{k}</option>
+                          ))}
                         </select>
                       </label>
                     )}
@@ -851,7 +887,9 @@ export default function VendorDesk({
                   .map((f: any) => (
                     <article key={f.id}>
                       <b>
-                        {f.day} · {f.kind} {f.reference} · {f.status}
+                        {f.day} · {f.kind} {f.reference}{" "}
+                        {f.amount ? "₹" + f.amount.toLocaleString("en-IN") : ""}{" "}
+                        · {f.status}
                       </b>{" "}
                       {download(f)}
                       <p>
@@ -904,6 +942,7 @@ export default function VendorDesk({
                   email: "Contact email",
                   phone: "Phone",
                   address: "Address",
+                  gst: "GST number",
                 }).map(([k, label]) => (
                   <label key={k}>
                     {label}
@@ -922,6 +961,10 @@ export default function VendorDesk({
           )}
           {data && page === 6 && (
             <section>
+              <h2>Support tickets</h2>
+              {data.tickets.map((t: any) => (
+                <TicketThread key={t.id} ticket={t} data={data} run={run} />
+              ))}
               <h2>Monthly support conversation</h2>
               <form
                 className={styles.row}

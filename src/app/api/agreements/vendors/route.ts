@@ -288,6 +288,7 @@ export async function POST(req: NextRequest) {
           phone: text(b.phone),
           email: text(b.email),
           address: text(b.address),
+          gst: text(b.gst),
           ...log,
         },
         [month + "/events/" + randomUUID()]: log,
@@ -307,6 +308,15 @@ export async function POST(req: NextRequest) {
       );
       const details = {
         driver: driver || "",
+        vehicleStatus: text(vehicle?.status),
+        seats: Number(vehicle?.seatingCapacity) || 0,
+        validity: {
+          Insurance: text(vehicle?.insuranceValidity),
+          Fitness: text(vehicle?.fitnessValidity),
+          Tax: text(vehicle?.taxValidity),
+          PUCC: text(vehicle?.puccValidity),
+          VAP: text(vehicle?.vapValidity),
+        },
         complete: sheet?.isLocked === true,
       };
       if (!details.complete && !company) return details;
@@ -338,8 +348,40 @@ export async function POST(req: NextRequest) {
           .filter(([, v]) => !v.asset || Object.hasOwn(assets, v.asset))
           .map(([id, v]) => ({ id, ...v }))
           .sort((a, b) => b.at - a.at);
+      const months = Array.from({ length: 6 }, (_, i) =>
+        new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 6 + i, 1))
+          .toISOString()
+          .slice(0, 7),
+      );
+      const trend = await Promise.all(
+        months.map(async (period) => {
+          const docs =
+            period === month ? data.files : await get(base + period + "/files");
+          const rows = visible(docs).filter(
+            (f) =>
+              f.kind === "Proforma" &&
+              f.status !== "Returned" &&
+              typeof f.amount === "number",
+          );
+          return {
+            period,
+            total: rows.reduce((sum, f) => sum + f.amount, 0),
+            approved: rows.reduce(
+              (sum, f) => sum + (f.status === "Approved" ? f.amount : 0),
+              0,
+            ),
+          };
+        }),
+      );
+      const members = entries(await get("directory/users"))
+        .filter(([, u]) => u.org === org && u.enabled)
+        .map(([, u]) => text(u.name));
       return json({
+        members,
+        trend,
+        tickets: visible(data.tickets),
         profile: {
+          code: "V-" + hash(org).slice(0, 6).toUpperCase(),
           name: profile.name,
           category: profile.category,
           area: profile.area,
@@ -371,7 +413,31 @@ export async function POST(req: NextRequest) {
     }
     const changes: Record<string, any> = {};
     let event: any = { ...log, note: text(b.note) };
-    if (action === "message") {
+    if (action === "ticket" || action === "reply" || action === "resolve") {
+      const id = action === "ticket" ? randomUUID() : b.id;
+      const prev = valid(id) && data.tickets?.[id];
+      if (action !== "ticket" && !prev) return fail("Ticket unavailable", 403);
+      if (action === "ticket" && (!text(b.subject) || !text(b.topic)))
+        return fail("Enter ticket details");
+      if (action !== "resolve" && !event.note) return fail("Enter a message");
+      const ticket = prev || {
+        subject: text(b.subject),
+        topic: text(b.topic),
+        reference: text(b.reference),
+        priority: text(b.priority),
+        created: now,
+      };
+      const status =
+        action === "resolve"
+          ? ticket.status === "Resolved"
+            ? "Open"
+            : "Resolved"
+          : company
+            ? "In progress"
+            : "Open";
+      changes["tickets/" + id] = { ...ticket, status, at: now };
+      event = { ...event, ticket: id, status, name: ticket.subject };
+    } else if (action === "message") {
       if (!event.note) return fail("Enter a message");
     } else {
       if (!valid(asset) || !Object.hasOwn(assets, asset))
@@ -435,15 +501,29 @@ export async function POST(req: NextRequest) {
           return fail("Check completion and enter a reason for returns");
         event = { ...event, status: b.status, file: b.id, name: f.name };
         changes["files/" + b.id] = { ...f, status: b.status, review: event };
-      } else if (action === "attach" && !company) {
+      } else if (
+        action === "attach" &&
+        (!company ||
+          ["Purchase order", "Contract", "Payment advice"].includes(b.kind))
+      ) {
         const file = form?.get("file");
         if (
           !(file instanceof File) ||
           file.size > 4000000 ||
-          !["Proforma", "Duty slip", "Other"].includes(b.kind)
+          !(
+            company
+              ? ["Purchase order", "Contract", "Payment advice"]
+              : ["Proforma", "Duty slip", "Maintenance", "Compliance", "Other"]
+          ).includes(b.kind)
         )
           return fail("Choose a PDF, JPG or PNG up to 4 MB");
         const pi = b.kind === "Proforma";
+        if (
+          pi &&
+          b.amount &&
+          (!/^\d{1,10}(\.\d{1,2})?$/.test(b.amount) || +b.amount <= 0)
+        )
+          return fail("Invalid invoice amount");
         if (pi && (!info.complete || invoice || !text(b.reference)))
           return fail("Complete the sheet and check the proforma number first");
         if (!pi && !correctDate) return fail("Choose a valid date");
@@ -472,6 +552,7 @@ export async function POST(req: NextRequest) {
             ext,
           day: pi ? month : day,
           kind: b.kind,
+          ...(pi && b.amount ? { amount: Number(b.amount) } : {}),
           reference: text(b.reference),
         };
         changes["files/" + id] = {

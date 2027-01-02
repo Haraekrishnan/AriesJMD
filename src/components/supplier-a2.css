@@ -1,0 +1,1109 @@
+.supplierA2 * {
+  box-sizing: border-box;
+}
+.supplierA2 {
+  margin: 0;
+  font:
+    13px "Segoe UI",
+    Arial,
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+  --ink: #142f48;
+  --mut: #5c7187;
+  --line: #dbe4ee;
+  --bg: #f1f5fa;
+  --c: #095dbb;
+  --lite: #e7f1ff;
+  --rad: 10px;
+  --nav: #102e4c;
+}
+.supplierA2 h1,
+.supplierA2 h2,
+.supplierA2 h3,
+.supplierA2 p {
+  margin: 0;
+}
+.supplierA2 h1 {
+  font-size: 25px;
+  letter-spacing: -0.7px;
+}
+.supplierA2 h2 {
+  font-size: 16px;
+  letter-spacing: -0.25px;
+}
+.supplierA2 h3 {
+  font-size: 14px;
+}
+.supplierA2 b,
+.supplierA2 strong,
+.supplierA2 h2,
+.supplierA2 h3 {
+  font-weight: 650;
+}
+.supplierA2 p,
+.supplierA2 small {
+  color: var(--mut);
+  line-height: 1.5;
+}
+.supplierA2 small {
+  font-size: 12px;
+  display: block;
+}
+.supplierA2 p {
+  margin-top: 4px;
+}
+.supplierA2 svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  vertical-align: middle;
+}
+.supplierA2 button,
+.supplierA2 input,
+.supplierA2 select,
+.supplierA2 textarea {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 8px 11px;
+  border-radius: 6px;
+  min-width: 0;
+}
+.supplierA2 button {
+  cursor: pointer;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.supplierA2 button:hover {
+  background: var(--lite);
+  color: var(--c);
+}
+.supplierA2 button:focus-visible,
+.supplierA2 input:focus,
+.supplierA2 select:focus {
+  outline: 2px solid #5599d7;
+}
+.supplierA2 button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.supplierA2 button.primary {
+  background: var(--c);
+  border-color: transparent;
+  color: white;
+}
+.supplierA2 .primary:hover {
+  filter: brightness(0.94);
+}
+.supplierA2 .bare,
+.supplierA2 .link {
+  background: none;
+  border: 0;
+  padding: 5px;
+  color: var(--c);
+}
+.supplierA2 .bare {
+  color: inherit;
+}
+.supplierA2 select {
+  cursor: pointer;
+}
+.supplierA2 textarea {
+  width: 100%;
+  resize: vertical;
+}
+.supplierA2 .row,
+.supplierA2 .bar,
+.supplierA2 .top,
+.supplierA2 .group {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.supplierA2 .bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.supplierA2 .group {
+  flex-wrap: wrap;
+}
+.supplierA2 .push {
+  margin-left: auto;
+}
+.supplierA2 .grow {
+  flex: 1;
+  min-width: 0;
+}
+.supplierA2 .pad {
+  padding: 18px;
+}
+.supplierA2 .space {
+  margin-top: 16px;
+}
+.supplierA2 .panel,
+.supplierA2 .stat {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  min-width: 0;
+  overflow: hidden;
+}
+.supplierA2 .panel,
+.supplierA2 .stat {
+  box-shadow: 0 2px 4px #193c6005;
+}
+.supplierA2 .cap {
+  color: var(--mut);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+}
+.supplierA2 .pill,
+.supplierA2 .cnt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #eff3f8;
+  color: #475e75;
+}
+.supplierA2 .pill:before {
+  content: "";
+  height: 6px;
+  width: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.supplierA2 .cnt {
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+.supplierA2 .blue {
+  color: #145abe;
+  background: #e7f0ff;
+}
+.supplierA2 .green {
+  color: #007352;
+  background: #dcf5ea;
+}
+.supplierA2 .red {
+  color: #b13323;
+  background: #ffece7;
+}
+.supplierA2 .amber {
+  color: #955400;
+  background: #fff1d4;
+}
+.supplierA2 .purple {
+  color: #6d4cab;
+  background: #f1ebfe;
+}
+.supplierA2 .ico,
+.supplierA2 .avatar,
+.supplierA2 .logo {
+  height: 35px;
+  width: 35px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.supplierA2 .ico svg {
+  width: 19px;
+  height: 19px;
+}
+.supplierA2 .avatar {
+  border-radius: 50%;
+  background: var(--lite);
+  color: var(--c);
+  font-weight: 700;
+}
+.supplierA2 .logo {
+  background: #1571d2;
+  color: white;
+}
+.supplierA2 .logo svg {
+  width: 26px;
+  height: 26px;
+}
+.supplierA2 .brand {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+.supplierA2 .top {
+  height: 60px;
+  background: var(--nav);
+  color: white;
+  padding: 0 22px;
+  gap: 22px;
+}
+.supplierA2 .top .bare:hover,
+.supplierA2 .top .find {
+  background: #ffffff14;
+  color: inherit;
+}
+.supplierA2 .top .find {
+  width: clamp(160px, 26vw, 430px);
+  border: 1px solid #ffffff25;
+  justify-content: start;
+  font-weight: 400;
+  color: #e4edf5;
+}
+.supplierA2 .find kbd {
+  margin-left: auto;
+}
+.supplierA2 .top select {
+  background: #ffffff10;
+  border-color: #ffffff20;
+  color: white;
+}
+.supplierA2 .top option {
+  color: #223;
+  background: white;
+}
+.supplierA2 .sep {
+  border-left: 1px solid #ffffff40;
+  padding-left: 20px;
+  color: #dbe7f3;
+}
+.supplierA2 .top small {
+  color: #c4d6e5;
+}
+.supplierA2 .nav {
+  background: white;
+  min-height: calc(100vh - 60px);
+  border-right: 1px solid var(--line);
+  padding: 18px 10px;
+}
+.supplierA2 .nav .cap {
+  margin: 23px 12px 8px;
+}
+.supplierA2 .nav button,
+.supplierA2 .menu button {
+  border: 0;
+  width: 100%;
+  padding: 10px 12px;
+  background: transparent;
+  justify-content: flex-start;
+  font-weight: 500;
+  margin: 1px 0;
+  gap: 11px;
+}
+.supplierA2 .nav button:hover,
+.supplierA2 .nav button.active,
+.supplierA2 .menu button:hover,
+.supplierA2 .menu button.active {
+  background: var(--lite);
+  color: var(--c);
+  font-weight: 650;
+}
+.supplierA2 .layout {
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+}
+.supplierA2 main {
+  padding: 20px 24px;
+  min-width: 0;
+}
+.supplierA2 .tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+}
+.supplierA2 .tabs button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--mut);
+  padding: 13px 2px 11px;
+}
+.supplierA2 .tabs button.active,
+.supplierA2 .tabs button:hover {
+  color: var(--c);
+  border-color: var(--c);
+}
+.supplierA2 .stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 13px;
+  margin: 16px 0;
+}
+.supplierA2 .stat {
+  display: block;
+  text-align: left;
+  font-weight: 400;
+  padding: 16px;
+}
+.supplierA2 .stat strong {
+  display: block;
+  font-size: 25px;
+  letter-spacing: -0.7px;
+  margin: 7px 0 3px;
+}
+.supplierA2 .stat .row {
+  font-weight: 600;
+  color: var(--mut);
+}
+.supplierA2 .stat .ico {
+  width: 30px;
+  height: 30px;
+}
+.supplierA2 .stat svg {
+  width: 17px;
+  height: 17px;
+}
+.supplierA2 .stat small {
+  font-size: 11.5px;
+}
+.supplierA2 .trio {
+  display: grid;
+  grid-template-columns: 1.05fr 1.33fr 1fr;
+  gap: 14px;
+}
+.supplierA2 .trio .panel {
+  padding: 16px;
+}
+.supplierA2 .trio .bar {
+  height: 31px;
+  margin-bottom: 9px;
+}
+.supplierA2 .task {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  border: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  white-space: normal;
+  gap: 10px;
+}
+.supplierA2 .task small {
+  font-weight: 400;
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+.supplierA2 .task .ico {
+  width: 31px;
+  height: 31px;
+}
+.supplierA2 .task > svg {
+  width: 15px;
+  color: var(--mut);
+}
+.supplierA2 .task:last-child {
+  padding-bottom: 1px;
+}
+.supplierA2 .graph {
+  width: 100%;
+  height: 182px;
+  display: block;
+  overflow: visible;
+}
+.supplierA2 .graph text {
+  font:
+    11px "Segoe UI",
+    sans-serif;
+  fill: var(--mut);
+}
+.supplierA2 .dot {
+  width: 9px;
+  height: 9px;
+  display: inline-block;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+.supplierA2 .legend {
+  display: flex;
+  gap: 15px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.supplierA2 .ring {
+  width: 130px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin: 12px auto 16px;
+}
+.supplierA2 .hole {
+  width: 76%;
+  aspect-ratio: 1;
+  text-align: center;
+  border-radius: 50%;
+  background: white;
+  display: grid;
+  place-content: center;
+}
+.supplierA2 .hole b {
+  font-size: 24px;
+}
+.supplierA2 .keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+.supplierA2 .keys button {
+  padding: 0;
+  border: 0;
+  font-size: 12px;
+  font-weight: 400;
+  gap: 1px;
+}
+.supplierA2 .keys b {
+  margin-left: auto;
+}
+.supplierA2 .mini {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.supplierA2 .scroll {
+  overflow: auto;
+}
+.supplierA2 table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+.supplierA2 td,
+.supplierA2 th {
+  padding: 11px 15px;
+  border-top: 1px solid var(--line);
+}
+.supplierA2 th {
+  font-size: 12px;
+  color: #455e75;
+  background: #edf3f9;
+  font-weight: 600;
+}
+.supplierA2 tbody tr[tabindex] {
+  cursor: pointer;
+}
+.supplierA2 tbody tr:hover {
+  background: var(--lite);
+}
+.supplierA2 td:last-child,
+.supplierA2 th:last-child,
+.supplierA2 .num {
+  text-align: right;
+}
+.supplierA2 td .link {
+  padding: 2px 0;
+}
+.supplierA2 td small {
+  font-size: 11px;
+}
+.supplierA2 td .avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+.supplierA2 .tools {
+  padding: 14px 16px;
+}
+.supplierA2 .bottom {
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mut);
+}
+.supplierA2 .toolbar input {
+  width: 215px;
+}
+.supplierA2 .bottom .active,
+.supplierA2 .group .active {
+  background: var(--lite);
+  color: var(--c);
+}
+.supplierA2 .two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.supplierA2 .line {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.supplierA2 .line:last-child {
+  border-bottom: 0;
+}
+.supplierA2 .line span {
+  color: var(--mut);
+}
+.supplierA2 .line b {
+  text-align: right;
+}
+.supplierA2 .note {
+  border-radius: 6px;
+  padding: 13px 15px;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.supplierA2 .form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.supplierA2 .form label {
+  font-weight: 600;
+  font-size: 12px;
+  display: block;
+}
+.supplierA2 .form input,
+.supplierA2 .form textarea {
+  margin-top: 6px;
+  width: 100%;
+  font-weight: 400;
+}
+.supplierA2 .full {
+  grid-column: 1/-1;
+}
+.supplierA2 .form input[type="file"] {
+  padding: 14px;
+  background: var(--bg);
+  border: 1px dashed #89a3b9;
+}
+.supplierA2 dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  width: min(840px, 96vw);
+  max-height: 94dvh;
+  color: inherit;
+  background: var(--bg);
+  border-radius: 12px;
+  box-shadow: 0 16px 70px #0a1d3440;
+}
+.supplierA2 dialog::backdrop {
+  background: #0b1e345e;
+}
+.supplierA2 dialog > header {
+  padding: 15px 19px;
+  background: white;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 1px solid var(--line);
+}
+.supplierA2 dialog .body {
+  padding: 17px;
+}
+.supplierA2 .wrap {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.supplierA2 .toast {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #112e44;
+  color: white;
+  border-radius: 8px;
+  padding: 12px 20px;
+  z-index: 22;
+}
+.supplierA2 .toast:empty {
+  display: none;
+}
+.supplierA2 footer {
+  color: var(--mut);
+  font-size: 12px;
+  margin-top: 20px;
+}
+.supplierA2 .muted {
+  color: var(--mut);
+}
+.supplierA2 .mono {
+  font:
+    600 12px Consolas,
+    monospace;
+}
+.supplierA2 .onlyMobile {
+  display: none;
+}
+@media (max-width: 1350px) {
+  .supplierA2 .layout {
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+  .supplierA2 main {
+    padding: 15px;
+  }
+  .supplierA2 .nav button {
+    padding: 9px 7px;
+    font-size: 12px;
+    gap: 8px;
+  }
+  .supplierA2 .stats {
+    gap: 9px;
+  }
+  .supplierA2 .stat,
+  .supplierA2 .trio .panel {
+    padding: 12px;
+  }
+  .supplierA2 .stat strong {
+    font-size: 21px;
+  }
+  .supplierA2 .stat .row {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .supplierA2 .trio {
+    gap: 10px;
+    grid-template-columns: 1.1fr 1.18fr 1fr;
+  }
+  .supplierA2 .task small {
+    font-size: 11px;
+  }
+  .supplierA2 .keys {
+    gap: 9px 7px;
+  }
+  .supplierA2 .keys button {
+    font-size: 11px;
+  }
+  .supplierA2 .top {
+    gap: 14px;
+  }
+}
+@media (max-width: 1150px) {
+  .supplierA2 .layout {
+    display: block;
+  }
+  .supplierA2 .nav {
+    display: none;
+  }
+  .supplierA2 .onlyMobile {
+    display: inline-flex;
+  }
+  .supplierA2 .top .sep,
+  .supplierA2 .top .account {
+    display: none;
+  }
+  .supplierA2 .activity {
+    grid-column: 2;
+  }
+  .supplierA2 .top .find {
+    width: auto;
+    font-size: 0;
+    gap: 0;
+  }
+  .supplierA2 .find kbd {
+    display: none;
+  }
+  .supplierA2 .stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .supplierA2 .trio {
+    grid-template-columns: 1fr 1fr;
+  }
+  .supplierA2 .trio section:last-child {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 2fr;
+    align-items: center;
+  }
+  .supplierA2 .lower {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 800px) {
+  .supplierA2 .top .brand span,
+  .supplierA2 .top .avatar,
+  .supplierA2 .top .crumb,
+  .supplierA2 .top .bell {
+    display: none;
+  }
+  .supplierA2 .top {
+    padding: 0 9px;
+    gap: 7px;
+    height: 53px;
+  }
+  .supplierA2 .top select {
+    font-size: 12px;
+    max-width: 130px;
+    padding: 7px 4px;
+  }
+  .supplierA2 .top .brand {
+    padding: 0;
+  }
+  .supplierA2 .two,
+  .supplierA2 .trio {
+    grid-template-columns: 1fr;
+  }
+  .supplierA2 .activity {
+    grid-column: auto;
+  }
+  .supplierA2 .trio section:last-child {
+    display: block;
+  }
+  .supplierA2 .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .supplierA2 .stat:first-child {
+    grid-column: 1/-1;
+  }
+  .supplierA2 .stat strong {
+    font-size: 20px;
+  }
+  .supplierA2 .stat .row {
+    font-size: 11.5px;
+  }
+  .supplierA2 .stat small {
+    white-space: normal;
+  }
+  .supplierA2 main {
+    padding: 11px;
+  }
+  .supplierA2 .bar,
+  .supplierA2 .group {
+    gap: 7px;
+  }
+  .supplierA2 .toolbar input {
+    width: 145px;
+  }
+  .supplierA2 .tools {
+    padding: 11px;
+  }
+  .supplierA2 .pad {
+    padding: 13px;
+  }
+  .supplierA2 .tabs {
+    gap: 14px;
+  }
+  .supplierA2 .step {
+    font-size: 10px;
+    gap: 2px;
+  }
+  .supplierA2 .step i {
+    width: 16px;
+    height: 16px;
+  }
+  .supplierA2 .step:not(:last-child):after {
+    display: none;
+  }
+  .supplierA2 .group button {
+    font-size: 12px;
+  }
+  .supplierA2 .form {
+    grid-template-columns: 1fr;
+  }
+  .supplierA2 h1 {
+    font-size: 22px;
+  }
+  .supplierA2 .top .bare {
+    padding: 3px;
+  }
+  .supplierA2 .top .logo {
+    height: 28px;
+    width: 28px;
+  }
+  .supplierA2 .graph {
+    height: auto;
+  }
+}
+.supplierA2 .top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.supplierA2 .brand {
+  gap: 9px;
+}
+.supplierA2 .top .avatar {
+  border: 0;
+  border-radius: 50%;
+}
+.supplierA2 .nav {
+  padding: 9px 10px;
+  position: sticky;
+  top: 60px;
+  height: calc(100vh - 60px);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.supplierA2 .nav .cap {
+  margin: 14px 10px 5px;
+}
+.supplierA2 .nav .menu button {
+  padding: 7px 10px;
+}
+.supplierA2 .vendorCard {
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 5px 13px;
+  white-space: normal;
+}
+.supplierA2 .vendorCard small {
+  font-weight: 400;
+}
+.supplierA2 .vendorCard svg {
+  width: 14px;
+}
+.supplierA2 .extras .bar {
+  height: auto;
+}
+.supplierA2 .extras .line {
+  padding: 8px 0;
+}
+.supplierA2 .extras .org {
+  margin: 14px 0 7px;
+}
+.supplierA2 .extras .log {
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.supplierA2 .log > small {
+  font-size: 11px;
+}
+.supplierA2 .extras .log b {
+  font-size: 13px;
+}
+.supplierA2 .extras .org .ico {
+  width: 40px;
+  height: 40px;
+}
+.supplierA2 .supportTile {
+  padding: 12px;
+  background: #f2f7ff;
+  border: 1px solid #dfeaf9;
+  border-radius: 7px;
+}
+.supplierA2 .supportTile .bar {
+  margin: 0;
+}
+.supplierA2 .supportTile p {
+  color: #1d3d61;
+  margin-bottom: 5px;
+}
+.supplierA2 .large {
+  width: 54px;
+  height: 54px;
+  font-size: 18px;
+}
+.supplierA2 .line b {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.supplierA2 .track {
+  margin-top: 6px;
+  height: 8px;
+  background: #eaf0fa;
+  border-radius: 4px;
+}
+.supplierA2 .track div {
+  background: #2877d0;
+  height: 100%;
+  border-radius: 4px;
+}
+.supplierA2 .form select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.supplierA2 summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.supplierA2 .trio .task small {
+  font-size: 12px;
+}
+@media (max-width: 1150px) {
+  .supplierA2 .trio.extras section:last-child {
+    display: block;
+  }
+  .supplierA2 .nav {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .supplierA2 .top .help {
+    font-size: 0;
+    gap: 0;
+  }
+  .supplierA2 .top .help svg {
+    width: 19px;
+  }
+  .supplierA2 .top .brand span {
+    display: block;
+    font-size: 14px;
+  }
+  .supplierA2 .top .avatar {
+    display: flex;
+    width: 30px;
+    height: 30px;
+  }
+  .supplierA2 .brand img {
+    width: 27px;
+    height: 27px;
+  }
+}
+.supplierA2 {
+  min-height: 100dvh;
+  line-height: 1.35;
+}
+.supplierA2 h1 {
+  font-weight: 700;
+}
+.supplierA2 fieldset {
+  min-width: 0;
+  border: none;
+  margin: 0;
+}
+.supplierA2 .ring {
+  box-shadow: none;
+}
+.supplierA2 dialog {
+  margin: auto;
+  max-height: 90dvh;
+  overflow: auto;
+}
+.supplierA2 .nav button {
+  white-space: normal;
+  text-align: left;
+}
+.supplierA2 .nav .vendorCard {
+  padding-bottom: 12px;
+}
+.supplierA2 .keys {
+  background: none;
+}
+.supplierA2 .line,
+.supplierA2 .wrap,
+.supplierA2 .log {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.supplierA2 .line {
+  height: auto !important;
+}
+.supplierA2 .trio .line {
+  margin-bottom: 0;
+}
+.supplierA2 .log {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.supplierA2 .scroll {
+  overflow: auto;
+}
+.supplierA2 .stat {
+  white-space: normal;
+}
+.supplierA2 input[type="month"] {
+  width: 152px;
+}
+.supplierA2 label input,
+.supplierA2 label select {
+  max-width: 100%;
+}
+.supplierA2 .form {
+  min-width: 0;
+}
+.supplierA2 .form label {
+  min-width: 0;
+}
+.supplierA2 .two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.supplierA2 .top .avatar {
+  padding: 0;
+}
+.supplierA2 .onlyMobile {
+  display: none;
+}
+.supplierA2 .brand img {
+  height: 30px;
+  object-fit: contain;
+}
+.supplierA2 .nav {
+  height: calc(100dvh - 60px);
+}
+.supplierA2 .vendorCard {
+  overflow-wrap: anywhere;
+}
+.supplierA2 .top .find {
+  margin-left: auto;
+}
+.supplierA2 .task,
+.supplierA2 .log {
+  overflow-wrap: anywhere;
+}
+.supplierA2 .task .grow {
+  white-space: normal;
+}
+@media (max-width: 1150px) {
+  .supplierA2 .onlyMobile {
+    display: inline-flex;
+  }
+  .supplierA2 aside.nav.expanded {
+    display: block;
+    position: fixed;
+    left: 0;
+    top: 58px;
+    width: 232px;
+    z-index: 19;
+    box-shadow: 0 10px 20px #112e4d24;
+  }
+  .supplierA2 .trio section:last-child {
+    display: block;
+  }
+}
+@media (max-width: 800px) {
+  .supplierA2 .two {
+    grid-template-columns: 1fr;
+  }
+  .supplierA2 .top .find {
+    padding: 7px;
+  }
+  .supplierA2 .top .brand {
+    gap: 5px;
+  }
+  .supplierA2 .top .brand span {
+    font-size: 12px;
+  }
+  .supplierA2 .top .avatar {
+    display: grid;
+  }
+  .supplierA2 .group input {
+    max-width: 100%;
+  }
+  .supplierA2 fieldset.pad {
+    padding: 12px;
+  }
+  .supplierA2 .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .supplierA2 .bar.tools label {
+    display: grid;
+  }
+  .supplierA2 .layout main {
+    padding: 12px;
+  }
+  .supplierA2 .stat strong {
+    overflow-wrap: anywhere;
+  }
+  .supplierA2 .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
