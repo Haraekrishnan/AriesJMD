@@ -130,6 +130,10 @@ test("portal session and role grants, revocation and locked accounts", async () 
       rotated: false,
     };
   }
+  delete store["users/b"].status;
+  await call("b", "login", 403, {password:"sample"});
+  assert.equal(cookies.b,undefined);
+  store["users/b"].status="active";
   await call("b", "read", 401);
   await call("a", "login", 200, { password: "sample" });
   store.roles.admin = { name: "Admin", permissions: ["manage_roles"] };
@@ -140,6 +144,9 @@ test("portal session and role grants, revocation and locked accounts", async () 
   await call("a", "role", 403, change);
   store["agreementPortal/credentials/a"].rotated = true;
   await call("a", "role", 200, change);
+  store.roles.admin.permissions.push("manage_users");
+  await call("a","account",403,{target:"b",changes:{status:null}});
+  await call("a","account",403,{target:"new",changes:{name:"Missing status"}});
   store["agreementPortal/credentials/b"].rotated = true;
 
   await call("b", "login", 403, { password: "wrong" });

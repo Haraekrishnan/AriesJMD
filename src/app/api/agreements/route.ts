@@ -163,6 +163,8 @@ export async function POST(req: NextRequest) {
       if (!checkLimit.committed) return error("Retry later", 429);
       if (!matches(password, cred)) return error("Invalid account");
       await attempts.remove();
+      if (!["active", "locked"].includes(account.status))
+        return error("Your account status needs administrator review. Contact your portal admin.");
       const secret = randomBytes(32).toString("hex");
       await root
         .child("roleSessions/" + hash(secret))
@@ -295,6 +297,10 @@ export async function POST(req: NextRequest) {
             : [];
       if (!allowed.length) return error("Permission denied");
       if(typeof changes.email==="string" && (await root.child("vendorDesk/directory/users/"+hash(changes.email.trim().toLowerCase())).get()).exists())return error("Email reserved for a vendor");
+      if (Object.hasOwn(changes, "status") && !["active","locked","deactivated"].includes(changes.status))
+        return error("Select a valid account status");
+      if (manager && !Object.hasOwn(changes, "status") && !(await db.ref("users/" + target).get()).exists())
+        return error("Account status is required");
       const patch: Record<string, any> = {};
       for (const k of allowed)
         if (Object.hasOwn(changes, k))

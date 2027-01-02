@@ -108,7 +108,7 @@ export default function AccountPage() {
   const visibleUsers = availableUsers.filter(u =>
     [u.name, u.email, u.role].join(' ').toLowerCase().includes(userSearch.trim().toLowerCase()) &&
     (roleFilter === 'all' || u.role === roleFilter) &&
-    (statusFilter === 'all' || (u.status || 'active') === statusFilter)
+    (statusFilter === 'all' || (u.status || 'missing') === statusFilter)
   );
   const pageCount = Math.max(1, Math.ceil(visibleUsers.length / pageSize));
   const currentPage = Math.min(userPage, pageCount);
@@ -482,7 +482,7 @@ export default function AccountPage() {
                 {roleOptions.map(role => <option key={role} value={role}>{role}</option>)}
               </select>
               <select aria-label="Filter users by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-                <option value="all">All statuses</option><option value="active">Active</option>
+                <option value="all">All statuses</option><option value="missing">Needs review</option><option value="active">Active</option>
                 <option value="locked">Locked</option><option value="deactivated">Deactivated</option>
               </select>
             </div>
@@ -525,8 +525,8 @@ export default function AccountPage() {
                                 <TableCell data-label="Transfer approval">
 {report.canApproveTransfers ? <span className={styles.approval}><ShieldCheck size={16} /> Enabled</span> : 'Not enabled'}
 </TableCell>
-<TableCell data-label="Status"><span className={isLocked ? styles.locked : report.status === 'deactivated' ? styles.inactive : styles.active}>
-{isLocked ? 'Locked' : report.status === 'deactivated' ? 'Deactivated' : 'Active'}</span></TableCell>
+<TableCell data-label="Status"><span className={!report.status ? styles.inactive : isLocked ? styles.locked : report.status === 'deactivated' ? styles.inactive : styles.active}>
+{!report.status ? 'Needs review' : isLocked ? 'Locked' : report.status === 'deactivated' ? 'Deactivated' : 'Active'}</span></TableCell>
                                 {can.manage_users && (
                                     <TableCell data-label="Actions" className="text-right"><div className={styles.actions}><Button variant="outline" size="sm" onClick={() => handleEditClick(report)} aria-label={'Edit ' + report.name}><Edit className="mr-2 h-4 w-4" />Edit</Button>
                                         <AlertDialog>
@@ -540,9 +540,9 @@ export default function AccountPage() {
                                                 <DropdownMenuContent align="end">
                                                     <DropdownMenuItem onSelect={() => handleEditClick(report)}><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
                                                     {can.manage_user_lock_status && (
-                                                        <DropdownMenuItem onSelect={() => handleLockToggle(report)}>
+                                                        <DropdownMenuItem onSelect={() => report.status ? handleLockToggle(report) : unlockUser(report.id)}>
                                                             {isLocked ? <Unlock className="mr-2 h-4 w-4"/> : <Lock className="mr-2 h-4 w-4"/>}
-                                                            {isLocked ? 'Unlock' : 'Lock'}
+                                                            {!report.status ? 'Activate account' : isLocked ? 'Unlock' : 'Lock'}
                                                         </DropdownMenuItem>
                                                     )}
                                                     <AlertDialogTrigger asChild>

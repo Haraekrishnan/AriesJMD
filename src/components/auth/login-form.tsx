@@ -70,11 +70,7 @@ export function LoginForm() {
             router.replace('/dashboard');
         }
     } else {
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: 'Invalid email or password. Please try again.',
-      });
+      // The authentication provider displays the server response.
       setIsLoading(false);
     }
   };
