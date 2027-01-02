@@ -81,6 +81,8 @@ export async function POST(req: NextRequest) {
       res.cookies.set(cookie, "", { path, maxAge: 0 });
       return res;
     }
+    let scopeIds: string[] | null = null,
+      fleetManager = false;
     let org = b.org,
       actor = "",
       admin = false;
@@ -111,13 +113,22 @@ export async function POST(req: NextRequest) {
       const roles = entries(await read("roles")).filter(
         ([, r]) => r.name === staff.role,
       );
-      if (
-        !admin &&
-        (roles.length !== 1 ||
-          !Array.isArray(roles[0][1].permissions) ||
-          !roles[0][1].permissions.includes("manage_vehicle_usage"))
-      )
-        return fail("Access denied", 403);
+
+      const perms =
+        roles.length === 1 && Array.isArray(roles[0][1].permissions)
+          ? roles[0][1].permissions
+          : [];
+      fleetManager = perms.includes("manage_vehicle_usage");
+      if (!admin) {
+        if (!fleetManager && !perms.includes("review_vendors"))
+          return fail("Access denied", 403);
+        const grant = await get("reviewers/" + s.id);
+        scopeIds = grant?.limited
+          ? Array.isArray(grant.ids)
+            ? grant.ids
+            : []
+          : null;
+      }
       actor = "Aries · " + staff.name;
     } else {
       const s = token && (await sessionRef.get()).val();
@@ -128,10 +139,93 @@ export async function POST(req: NextRequest) {
       org = u.org;
       actor = u.name + " · " + u.email;
     }
+
+    const allowed = (id: string, o: any) =>
+      admin ||
+      (scopeIds !== null
+        ? scopeIds.includes(id)
+        : fleetManager && o.category === categories[0]);
+    if (["reviewers", "assignReviewer"].includes(action)) {
+      if (!admin) return fail("Admin access required", 403);
+      const roles = entries(await read("roles"));
+      const users = entries(await read("users")).filter(
+        ([id, u]) =>
+          valid(id) &&
+          u.status === "active" &&
+          u.role !== "Admin" &&
+          roles.some(
+            ([, r]) =>
+              r.name === u.role &&
+              Array.isArray(r.permissions) &&
+              r.permissions.some((p: string) =>
+                ["review_vendors", "manage_vehicle_usage"].includes(p),
+              ),
+          ),
+      );
+      const grants = await get("reviewers");
+      if (action === "reviewers")
+        return json({
+          staff: users.map(([id, u]) => ({
+            id,
+            name: u.name,
+            role: u.role,
+            grant: grants?.[id] || null,
+          })),
+        });
+      const orgs = await get("directory/orgs");
+      if (
+        !users.some(([id]) => id === b.employee) ||
+        !Array.isArray(b.ids) ||
+        !b.ids.every((id: any) => valid(id) && Object.hasOwn(orgs || {}, id))
+      )
+        return fail("Check employee and suppliers");
+      const grant = { ids: b.ids, limited: b.limited === true, actor, at: now };
+      await desk.child("reviewers/" + b.employee).set(grant);
+      return json({});
+    }
+    if (company && action === "queue") {
+      if (typeof month !== "string" || !/^20\d\d-(0[1-9]|1[012])$/.test(month))
+        return fail("Invalid month");
+      const suppliers = entries(await get("directory/orgs")).filter(([id, o]) =>
+        allowed(id, o),
+      );
+      const records: any[] = [];
+      for (let i = 0; i < suppliers.length; i += 8)
+        records.push(
+          ...(await Promise.all(
+            suppliers.slice(i, i + 8).map(async ([id, o]) => {
+              const m = (await get("records/" + id + "/" + month)) || {};
+              const list = (x: any) =>
+                entries(x).map(([key, v]) => ({ ...v, id: key }));
+              return {
+                id,
+                name: o.name,
+                area: o.area,
+                category: o.category,
+                assignments: Object.keys(o.assets || {}).length,
+                entries: Object.keys(m.days || {}).length,
+                days: list(m.days),
+                files: list(m.files),
+                tickets: list(m.tickets),
+                events: list(m.events).map((e) => ({
+                  id: e.id,
+                  action: e.action,
+                  at: e.at,
+                  actor: e.actor,
+                  label: e.label,
+                  name: e.name,
+                  status: e.status,
+                })),
+              };
+            }),
+          )),
+        );
+      return json({ records, admin });
+    }
     if (company && action === "directory") {
       const d = (await get("directory")) || {};
       const orgs = entries(d.orgs)
-        .filter(([, o]) => admin || o.category === categories[0])
+        .filter(([id, o]) => allowed(id, o))
         .map(([id, o]) => ({ id, ...o }));
       if (!admin || !b.setup) return json({ orgs });
       return json({
@@ -263,7 +357,7 @@ export async function POST(req: NextRequest) {
     if (!valid(org)) return fail("Select a vendor");
     const profile = await get("directory/orgs/" + org);
     const fleet = profile?.category === categories[0];
-    if (!profile || (company && !admin && !fleet))
+    if (!profile || (company && !allowed(org, profile)))
       return fail("Access denied", 403);
     if (typeof month !== "string" || !/^20\d\d-(0[1-9]|1[012])$/.test(month))
       return fail("Invalid month");

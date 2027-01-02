@@ -1,0 +1,186 @@
+.vrDesk {
+  padding: 20px;
+  min-height: 90vh;
+  color: #142f4b;
+  background: #f2f6fb;
+  font:
+    14px/1.5 Arial,
+    sans-serif;
+  min-width: 0;
+}
+.vrDesk h1 {
+  font-size: 26px;
+  font-weight: 700;
+}
+.vrDesk h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.vrDesk small {
+  display: block;
+  color: #59718c;
+  font-size: 12px;
+}
+.vrDesk section,
+.vrDesk nav,
+.vrCards button {
+  background: white;
+  border: 1px solid #d6e1ef;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.vrDesk .vrBar,
+.vrDesk nav,
+.vrDesk button,
+.vrDesk a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.vrDesk .vrBar {
+  margin: 10px 0;
+}
+.vrDesk button,
+.vrDesk input:not([type="checkbox"]),
+.vrDesk select,
+.vrDesk textarea,
+.vrDesk a {
+  border: 1px solid #c9d9ea;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: white;
+  max-width: 100%;
+}
+.vrDesk label {
+  display: block;
+  margin: 12px 0;
+}
+.vrDesk svg {
+  width: 17px;
+  height: 17px;
+}
+.vrDesk button:disabled {
+  opacity: 0.5;
+}
+.vrDesk button:hover {
+  border-color: #1670cc;
+}
+.vrDesk .vrPrimary,
+.vrDesk nav button[aria-pressed="true"] {
+  background: #075ebc;
+  color: white;
+}
+.vrDesk nav {
+  padding: 7px;
+  gap: 4px;
+}
+.vrDesk nav button {
+  border: 0;
+  font-weight: bold;
+}
+.vrDesk .vrCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+}
+.vrDesk .vrCards button {
+  padding: 17px;
+  text-align: left;
+  gap: 14px;
+}
+.vrCards strong {
+  display: block;
+  font-size: 24px;
+}
+.vrDesk .vrCards svg {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 10px;
+  background: #e7f1ff;
+  color: #1662be;
+}
+.vrDesk .vrCards button:nth-child(2) svg {
+  background: #fff3d7;
+  color: #a86101;
+}
+.vrDesk .vrCards button:nth-child(4) svg,
+.vrDesk [data-state="Approved"] {
+  background: #dcf6ed;
+  color: #00654c;
+}
+.vrDesk .vrCards button:nth-child(3) svg,
+.vrDesk [data-state="Returned"] {
+  background: #ffe4df;
+  color: #ac3421;
+}
+.vrScroll {
+  overflow: auto;
+  max-height: 62vh;
+}
+.vrDesk table {
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+}
+.vrDesk th {
+  background: #173b5d;
+  color: white;
+  position: sticky;
+  top: 0;
+}
+.vrDesk th,
+.vrDesk td {
+  padding: 11px;
+  border-bottom: 1px solid #deebf6;
+}
+.vrDesk .vrDiff {
+  background: #fff1cd;
+}
+.vrDesk .vrBadge {
+  background: #e3efff;
+  color: #13569e;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-weight: bold;
+  font-size: 12px;
+}
+.vrDesk .vrBadge[data-state="Returned"] {
+  color: #ad3014;
+  background: #ffe3df;
+}
+.vrDesk .vrBadge[data-state="Approved"] {
+  color: #086348;
+  background: #dcf6ed;
+}
+.vrSplit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.vrSplit iframe {
+  width: 100%;
+  height: 73vh;
+}
+.vrSplit textarea {
+  width: 100%;
+  min-height: 86px;
+}
+.vrSplit form,
+.vrDesk p {
+  margin: 16px 0;
+}
+.vrDesk [role="alert"] {
+  color: #a42d0c;
+}
+@media (max-width: 950px) {
+  .vrSplit {
+    grid-template-columns: 100%;
+  }
+  .vrDesk {
+    padding: 9px;
+  }
+}

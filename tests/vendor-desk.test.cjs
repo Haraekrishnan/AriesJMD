@@ -207,6 +207,35 @@ test("separate vendor session, scoped daily logs, locked usage, Dropbox and revi
   assert.equal(doc.until, contract.until);
   assert.equal(doc.note, contract.note);
   await call("download", { id: doc.id });
+
+  store.users.r = { name: "Reviewer", role: "Reviewer", status: "active" };
+  store.roles = {
+    review: { name: "Reviewer", permissions: ["review_vendors"] },
+  };
+  store.agreementPortal.vendorDesk.directory.orgs.two = {
+    name: "Other",
+    category: "Vehicle services",
+    assets: { car: "Demo" },
+  };
+  const assignment = { employee: "r", ids: ["one"], limited: true };
+  await call("assignReviewer", assignment, 200, true);
+  const sess = store.agreementPortal.roleSessions[auth.hash("staff")];
+  store.agreementPortal.credentials.r = store.agreementPortal.credentials.admin;
+  sess.id = "r";
+  assert.deepEqual(
+    (await call("queue", {}, 200, true)).records.map((o) => o.id),
+    ["one"],
+  );
+  assert.equal((await call("directory", {}, 200, true)).orgs.length, 1);
+  await call("load", { org: "two" }, 403, true);
+  await call("download", { org: "two", id: doc.id }, 403, true);
+  await call("assignReviewer", { ...assignment, ids: ["two"] }, 403, true);
+  sess.id = "admin";
+  await call("assignReviewer", { ...assignment, ids: [] }, 200, true);
+  sess.id = "r";
+  assert.equal((await call("queue", {}, 200, true)).records.length, 0);
+  await call("load", {}, 403, true);
+  sess.id = "admin";
   await call("toggle", { email: account.email }, 200, true);
   await call("load", {}, 401);
 });
@@ -222,6 +251,7 @@ test("vendor sessions are redirected before employee pages render", () => {
     "/",
     "/login",
     "/dashboard",
+    "/vendor-review",
     "/ehs",
     "/ehs/observations",
     "/account",

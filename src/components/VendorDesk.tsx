@@ -292,20 +292,26 @@ const icons = [
   Users,
 ];
 export default function VendorDesk({
+  initialOrg = "",
+  initialPage = 0,
+  initialAsset = "",
   company = false,
   admin = false,
   initialMonth = today().slice(0, 7),
 }: {
+  initialOrg?: string;
+  initialPage?: number;
+  initialAsset?: string;
   company?: boolean;
   admin?: boolean;
   initialMonth?: string;
 }) {
   const [dir, setDir] = useState<any>(),
-    [org, select] = useState(""),
+    [org, select] = useState(initialOrg),
     [data, setData] = useState<any>(),
     [month, setMonth] = useState(initialMonth),
-    [page, go] = useState(admin ? 7 : 0),
-    [asset, choose] = useState(""),
+    [page, go] = useState(admin ? 7 : initialPage),
+    [asset, choose] = useState(initialAsset),
     [day, date] = useState(today().startsWith(month) ? today() : month + "-01"),
     [busy, setBusy] = useState(false),
     [notice, tell] = useState(""),

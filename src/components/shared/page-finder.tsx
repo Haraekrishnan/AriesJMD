@@ -103,6 +103,7 @@ export function useNestedPages() {
     "Vehicle Usage Summary",
     !!(can.manage_vehicle_usage || can.view_all),
   );
+  add("/vendor-review","Vendor Review", !!(user?.role==="Admin"||can.review_vendors||can.manage_vehicle_usage));
   add("/driver-list", "Driver List", !!(can.view_all || can.manage_vehicles));
   add(
     "/inventory-database",

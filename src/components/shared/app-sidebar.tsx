@@ -148,6 +148,7 @@ export function AppSidebar({onLinkClick}: {onLinkClick?: () => void} = {}) {
     { href: '/accommodation', icon: Home, label: 'Accommodation', notificationCount: 0, show: true },
     { href: '/observation-reports', icon: ShieldCheck, label: 'Observation Reports', notificationCount: 0, show: can.manage_safety_observations },
     { href: '/downloads', icon: Download, label: 'Forms & Documents', notificationCount: 0, show: true },
+    { href: '/vendor-review', icon: ClipboardList, label: 'Vendor Review', notificationCount: 0, show: user?.role === 'Admin' || can.review_vendors || can.manage_vehicle_usage },
     { href: '/vendor-management', icon: Briefcase, label: 'Vendor Ledger', notificationCount: notificationCounts.vendorLedger || 0, show: can.manage_vendors },
     { href: '/performance', icon: TrendingUp, label: 'Performance', notificationCount: 0, show: true },
     { href: '/achievements', icon: Trophy, label: 'Achievements', notificationCount: 0, show: true },
