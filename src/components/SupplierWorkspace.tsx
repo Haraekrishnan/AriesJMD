@@ -63,6 +63,7 @@ const labels: Record<string, string[]> = {
   "General contracting": ["Work completion", "Work orders"],
 };
 const activity: Record<string, string> = {
+  service: "Service logged",
   mark: "Allocation saved",
   attach: "Document added",
   review: "Proforma reviewed",
@@ -84,7 +85,7 @@ const ico = (I: any, c = "blue") => (
 const line = (key: string, value: ReactNode) => (
   <div key={key} className="bar line">
     <span>{key}</span>
-    <b>{value || "—"}</b>
+    <b>{value === "" ? "—" : (value ?? "—")}</b>
   </div>
 );
 const task = (
@@ -320,6 +321,7 @@ export default function SupplierWorkspace({
   busy,
   notice,
 }: any) {
+  const [evidence, setEvidence] = useState("");
   const [page, setPage] = useState("Overview"),
     [query, filter] = useState(""),
     [modal, show] = useState(""),
@@ -355,7 +357,9 @@ export default function SupplierWorkspace({
     active = pi.filter((f) => f.status !== "Returned"),
     total = (list: Row[]) => list.reduce((sum, f) => sum + (f.amount || 0), 0);
   const rows = sheets.map((s) => {
-    const f = pi.find((f) => f.asset === s.id),
+    const f =
+        active.find((f) => f.asset === s.id) ||
+        pi.find((f) => f.asset === s.id),
       log = days.filter((x) => x.asset === s.id);
     return {
       ...(s as any),
@@ -484,6 +488,7 @@ export default function SupplierWorkspace({
       }
     };
   useEffect(() => {
+    if (modal !== "Add attachment") setEvidence("");
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
@@ -502,7 +507,8 @@ export default function SupplierWorkspace({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [modal]);
-  const priced = (list: Row[]) => list.some(f=>f.amount==null) ? "Amount missing" : money(total(list));
+  const priced = (list: Row[]) =>
+    list.some((f) => f.amount == null) ? "Amount missing" : money(total(list));
   const stats: [string, string, string, any, string, string, number?][] = [
     [
       fleet ? "Active fleet" : "Assigned services",
@@ -591,28 +597,51 @@ export default function SupplierWorkspace({
       valid(
         s.label,
         s.driver,
+        ...(page === allocation
+          ? s.log.flatMap((d: Row) => [d.driver, d.site, d.note])
+          : []),
         s.f?.reference,
         s.state >= 0 ? states[s.state] : "",
       ) &&
       (status < 0 || status === s.state),
   );
-  const docPage = [
-    "Purchase orders",
-    "Contracts",
-    "Payments",
-    docs,
-    "Maintenance",
-    "Service records",
-    compliance,
-  ].includes(page);
+  const docPage = [docs, "Maintenance", "Service records", compliance].includes(
+    page,
+  );
   const fileKind: Record<string, string> = {
     "Purchase orders": kinds[0],
     Contracts: kinds[1],
     Payments: kinds[2],
     Maintenance: "Maintenance",
-    "Service records": "Other",
+    "Service records": "Service evidence",
     Compliance: "Compliance",
   };
+  const directory = new Map<
+    string,
+    { name: string; vehicles: Set<string>; logs: Row[] }
+  >();
+  for (const r of rows) {
+    for (const entry of [null, ...r.log]) {
+      const name = (entry?.driver || r.driver || "").trim();
+      if (!name) continue;
+      const key = name.toUpperCase().replace(/\s+/g, " ");
+      const d = directory.get(key) || {
+        name,
+        vehicles: new Set<string>(),
+        logs: [] as Row[],
+      };
+      d.vehicles.add(r.label);
+      if (entry) d.logs.push({ ...entry, label: r.label });
+      directory.set(key, d);
+    }
+  }
+  const fileRows = files.filter(
+    (f) =>
+      (!fileKind[page] || f.kind === fileKind[page]) &&
+      valid(f.name, f.reference, f.label, f.kind, f.note, f.actor, f.day),
+  );
+  const commercial = kinds.includes(fileKind[page]),
+    servicePage = page === "Maintenance" || page === "Service records";
   const searchBox = (
     <input
       type="search"
@@ -747,11 +776,19 @@ export default function SupplierWorkspace({
               </p>
             </div>
             <div className="group">
-              <button className="bare" aria-label="Refresh" onClick={refresh}>
+              <button
+                className="bare"
+                aria-label="Refresh"
+                disabled={busy}
+                onClick={refresh}
+              >
                 <RefreshCw />
               </button>
               <input
                 aria-label="Month"
+                disabled={busy}
+                min="2000-01"
+                max="2099-12"
                 type="month"
                 value={month}
                 onChange={(e) => {
@@ -779,6 +816,11 @@ export default function SupplierWorkspace({
               ) : null}
             </div>
           </div>
+          {busy && !modal && (
+            <div role="status" className="note blue">
+              Updating records…
+            </div>
+          )}
           {notice && !modal && (
             <div role="status" className="note blue">
               {notice}
@@ -938,9 +980,193 @@ export default function SupplierWorkspace({
                 </div>
               </>
             )}
-            {[usage, claims, master, drivers, inbox, "Reports"].includes(
-              page,
-            ) && (
+            {page === drivers && fleet && (
+              <section className="panel space">
+                <div className="bar tools">
+                  <h2>Drivers by name · {directory.size}</h2>
+                  {searchBox}
+                </div>
+                <Table
+                  heads={[
+                    "Driver",
+                    "Assigned or logged vehicles",
+                    "Duty entries",
+                    "Latest duty",
+                    "Site",
+                    "Status",
+                    "Action",
+                  ]}
+                  rows={Array.from(directory.values())
+                    .filter((d) =>
+                      valid(
+                        d.name,
+                        ...d.vehicles,
+                        ...d.logs.map((l) => l.site),
+                      ),
+                    )
+                    .map((d) => {
+                      const last = d.logs.sort((a, b) =>
+                        b.day.localeCompare(a.day),
+                      )[0];
+                      return [
+                        <b>{d.name}</b>,
+                        Array.from(d.vehicles).join(", "),
+                        d.logs.length,
+                        last?.day || "—",
+                        last?.site || "—",
+                        last?.status || "No entry",
+                        <button
+                          className="link"
+                          onClick={() => {
+                            go(allocation);
+                            filter(d.name);
+                            if (last) {
+                              date(last.day);
+                              choose(last.asset);
+                            }
+                          }}
+                        >
+                          View duties
+                        </button>,
+                      ];
+                    })}
+                  empty="No matching assigned drivers or duty entries."
+                />
+              </section>
+            )}
+            {page === inbox && (
+              <div className="two space">
+                <Panel title="Invoice actions" action={link(usage, usage)}>
+                  {!required && (
+                    <p>
+                      No invoices need attention. Completed sheets appear here
+                      when ready for submission.
+                    </p>
+                  )}
+                  {rows
+                    .filter((s) => [0, 3].includes(s.state))
+                    .sort((a, b) => b.state - a.state)
+                    .map((s) =>
+                      task(
+                        Files,
+                        s.state === 3 ? "red" : "amber",
+                        s.label +
+                          " · " +
+                          (s.state === 3 ? "Revise PI" : "Submit PI"),
+                        s.f?.review?.note || "Monthly sheet completed",
+                        () => work(s, "Sheet details"),
+                      ),
+                    )}
+                </Panel>
+                <Panel title="Operations and follow-up">
+                  {task(
+                    CalendarDays,
+                    "blue",
+                    "Daily allocation",
+                    rows.filter(
+                      (s) =>
+                        !s.complete && !s.log.some((d: Row) => d.day === day),
+                    ).length +
+                      " unmarked · " +
+                      day,
+                    () => go(allocation),
+                  )}
+                  {task(
+                    ShieldCheck,
+                    due ? "amber" : "green",
+                    compliance,
+                    due + " due or overdue",
+                    () => go(compliance),
+                  )}
+                  {task(
+                    Ticket,
+                    "purple",
+                    my,
+                    pending.length + " unresolved requests",
+                    () => go(my),
+                  )}
+                  {!c.name &&
+                    task(
+                      Building2,
+                      "blue",
+                      "Complete contact details",
+                      p.name,
+                      () => show("Edit profile"),
+                    )}
+                </Panel>
+              </div>
+            )}
+            {page === claims && (
+              <section className="panel space">
+                <div className="bar tools">
+                  <h2>Invoice history · {month}</h2>
+                  <div className="group">
+                    {searchBox}
+                    <select
+                      aria-label="Invoice status"
+                      value={status}
+                      onChange={(e) => setStatus(+e.target.value)}
+                    >
+                      <option value={-1}>All revisions</option>
+                      {[1, 2, 3].map((i) => (
+                        <option key={i} value={i}>
+                          {states[i]}
+                        </option>
+                      ))}
+                    </select>
+                    {link(usage, "Submit from a sheet")}
+                  </div>
+                </div>
+                <Table
+                  heads={[
+                    "Invoice no.",
+                    unit,
+                    "Submitted",
+                    "Amount",
+                    "Decision",
+                    "Reviewer note",
+                    "Original file",
+                    "Sheet",
+                  ]}
+                  rows={pi
+                    .filter(
+                      (f) =>
+                        (status < 0 || states[status] === f.status) &&
+                        valid(
+                          f.reference,
+                          f.label,
+                          f.name,
+                          f.status,
+                          f.review?.note,
+                        ),
+                    )
+                    .map((f) => {
+                      const r = rows.find((s) => s.id === f.asset);
+                      return [
+                        <b>{f.reference}</b>,
+                        f.label,
+                        format(f.at),
+                        f.amount ? money(f.amount) : "Unpriced",
+                        pill(f.status, tones[states.indexOf(f.status)]),
+                        f.review?.note || "—",
+                        download(f),
+                        r && (
+                          <button
+                            className="link"
+                            onClick={() => work(r, "Sheet details")}
+                          >
+                            {r.state === 3 && r.f.id === f.id
+                              ? "Revise PI"
+                              : "View sheet"}
+                          </button>
+                        ),
+                      ];
+                    })}
+                  empty="No matching submissions. Open a completed sheet to submit a proforma."
+                />
+              </section>
+            )}
+            {[usage, master, "Reports"].includes(page) && (
               <section className="panel space">
                 <div className="bar tools">
                   <h2>
@@ -948,18 +1174,20 @@ export default function SupplierWorkspace({
                   </h2>
                   <div className="group">
                     {searchBox}
-                    <select
-                      aria-label="Sheet status"
-                      value={status}
-                      onChange={(e) => setStatus(+e.target.value)}
-                    >
-                      <option value={-1}>All statuses</option>
-                      {states.map((name, i) => (
-                        <option key={name} value={i}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
+                    {page !== master && (
+                      <select
+                        aria-label="Sheet status"
+                        value={status}
+                        onChange={(e) => setStatus(+e.target.value)}
+                      >
+                        <option value={-1}>All statuses</option>
+                        {states.map((name, i) => (
+                          <option key={name} value={i}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     {page === "Reports" && (
                       <button
                         onClick={() => {
@@ -1013,7 +1241,46 @@ export default function SupplierWorkspace({
                     )}
                   </div>
                 </div>
-                {[master, drivers].includes(page) ? (
+                {page === "Reports" ? (
+                  <div className="two pad">
+                    <Panel title="Monthly operations">
+                      {line("Assignments", matches.length)}
+                      {line(
+                        "Completed sheets",
+                        matches.filter((r) => r.complete).length,
+                      )}
+                      {line(
+                        "Duty entries",
+                        matches.reduce((n, r) => n + r.log.length, 0),
+                      )}
+                      {fleet &&
+                        line(
+                          "Released kilometres",
+                          matches.reduce((n, r) => n + Number(r.km || 0), 0),
+                        )}
+                      {fleet &&
+                        line(
+                          "Released overtime",
+                          matches.reduce((n, r) => n + Number(r.ot || 0), 0),
+                        )}
+                    </Panel>
+                    <Panel title="Billing by status">
+                      {states.map((label, i) => {
+                        const selected = matches.filter((r) => r.state === i);
+                        return (
+                          <div key={label}>
+                            {line(
+                              label + " (" + selected.length + ")",
+                              i === 0 || i === 4
+                                ? "—"
+                                : priced(selected.map((r) => r.f)),
+                            )}
+                          </div>
+                        );
+                      })}
+                    </Panel>
+                  </div>
+                ) : page === master ? (
                   <Table
                     heads={[
                       unit,
@@ -1054,41 +1321,40 @@ export default function SupplierWorkspace({
                       "Status",
                       "Action",
                     ]}
-                    rows={matches
-                      .filter((s) =>
-                        page === inbox
-                          ? [0, 3].includes(s.state)
-                          : page !== claims || s.f,
-                      )
-                      .map((s) => [
-                        <b>{s.label}</b>,
-                        ...(fleet
-                          ? [s.driver || "—", s.km ?? "—", s.ot || "—"]
-                          : []),
-                        s.log.length,
-                        s.f?.reference || "—",
-                        s.f?.amount ? money(s.f.amount) : "—",
-                        pill(states[s.state], tones[s.state]),
-                        <button
-                          className="link"
-                          onClick={() => work(s, "Sheet details")}
-                        >
-                          {s.state === 0
-                            ? "Submit PI"
-                            : s.state === 3
-                              ? "Revise PI"
-                              : "View sheet"}{" "}
-                          <ChevronRight />
-                        </button>,
-                      ])}
-                    empty={
-                      page === inbox
-                        ? "No pending submissions or corrections."
-                        : "No matching records."
-                    }
+                    rows={matches.map((s) => [
+                      <b>{s.label}</b>,
+                      ...(fleet
+                        ? [s.driver || "—", s.km ?? "—", s.ot || "—"]
+                        : []),
+                      s.log.length,
+                      s.f?.reference || "—",
+                      s.f?.amount ? money(s.f.amount) : "—",
+                      pill(states[s.state], tones[s.state]),
+                      <button
+                        className="link"
+                        onClick={() => work(s, "Sheet details")}
+                      >
+                        {s.state === 0
+                          ? "Submit PI"
+                          : s.state === 3
+                            ? "Revise PI"
+                            : "View sheet"}{" "}
+                        <ChevronRight />
+                      </button>,
+                    ])}
+                    empty="No matching sheets."
                   />
                 )}
               </section>
+            )}
+            {page === allocation && !current && (
+              <Panel title="No assignments">
+                <p>
+                  Ask your Aries coordinator to assign a {unit.toLowerCase()}{" "}
+                  before logging duty.
+                </p>
+                {link(messages, "Contact coordinator")}
+              </Panel>
             )}
             {page === allocation && current && (
               <>
@@ -1162,20 +1428,193 @@ export default function SupplierWorkspace({
                       "Status",
                       "Assignment",
                       "Remarks",
+                      ...(fleet ? ["Driver", "Start km", "End km"] : []),
                       "Recorded by",
                       "Updated",
+                      "Action",
                     ]}
                     rows={current.log.map((d: Row) => [
                       d.day,
                       d.status,
                       d.site,
                       d.note,
+                      ...(fleet ? [d.driver, d.start, d.end] : []),
                       d.actor,
                       format(d.at),
+                      <button
+                        className="link"
+                        onClick={() => {
+                          date(d.day);
+                          show(
+                            current.complete || [1, 2].includes(current.state)
+                              ? "Sheet details"
+                              : "Mark allocation",
+                          );
+                        }}
+                      >
+                        {current.complete || [1, 2].includes(current.state)
+                          ? "View sheet"
+                          : "Edit duty"}
+                      </button>,
                     ])}
                   />
                 </section>
               </>
+            )}
+            {commercial && (
+              <section className="panel space">
+                <div className="bar tools">
+                  <h2>
+                    {page === "Payments"
+                      ? "Remittance advice"
+                      : page === "Contracts"
+                        ? "Contract validity"
+                        : "Delivery schedule"}{" "}
+                    · {month}
+                  </h2>
+                  <div className="group">
+                    {searchBox}
+                    {link(messages, "Contact Aries")}
+                  </div>
+                </div>
+                <Table
+                  heads={
+                    page === "Payments"
+                      ? [
+                          "Payment ref.",
+                          "Payment date",
+                          "Invoice reference",
+                          unit,
+                          "Paid amount",
+                          "Advice",
+                        ]
+                      : page === "Contracts"
+                        ? [
+                            "Contract no.",
+                            "Scope",
+                            unit,
+                            "Start date",
+                            "Valid through",
+                            "Validity",
+                            "Contract value",
+                            "Agreement",
+                          ]
+                        : [
+                            "Order no.",
+                            "Items",
+                            unit,
+                            "Order date",
+                            "Delivery due",
+                            "Order value",
+                            "Order file",
+                          ]
+                  }
+                  rows={fileRows.map((f) => {
+                    const value = f.amount ? money(f.amount) : "—",
+                      ref = <b>{f.reference || f.name}</b>;
+                    if (page === "Payments")
+                      return [
+                        ref,
+                        f.day,
+                        f.note || "—",
+                        f.label,
+                        value,
+                        download(f),
+                      ];
+                    return [
+                      ref,
+                      f.note || f.name,
+                      f.label,
+                      f.day,
+                      f.until || "—",
+                      ...(page === "Contracts"
+                        ? [
+                            !f.until
+                              ? "Unknown"
+                              : f.until < today
+                                ? pill("Expired", "red")
+                                : f.day > today
+                                  ? pill("Upcoming")
+                                  : pill("Active", "green"),
+                          ]
+                        : []),
+                      value,
+                      download(f),
+                    ];
+                  })}
+                  empty={
+                    query
+                      ? "No matching references."
+                      : "Aries has not shared " +
+                        page.toLowerCase() +
+                        " for " +
+                        month +
+                        ". Select another month or contact your coordinator."
+                  }
+                />
+                <div className="bar tools">
+                  <span>{fileRows.length} shared records</span>
+                  <b>
+                    {page === "Payments" ? "Paid" : "Document value"} ·{" "}
+                    {priced(fileRows)}
+                  </b>
+                </div>
+              </section>
+            )}
+            {servicePage && (
+              <section className="panel space">
+                <div className="bar tools">
+                  <h2>{fleet ? "Maintenance history" : "Service history"}</h2>
+                  <button
+                    disabled={!current}
+                    className="primary"
+                    onClick={() => show("Log service")}
+                  >
+                    <Plus />
+                    Log service
+                  </button>
+                </div>
+                <Table
+                  heads={[
+                    "Date",
+                    unit,
+                    "Work",
+                    "Progress",
+                    "Notes",
+                    "Logged by",
+                    "Evidence",
+                  ]}
+                  rows={events
+                    .filter(
+                      (e) =>
+                        e.action === "service" &&
+                        valid(e.label, e.note, e.reference, e.status, e.day),
+                    )
+                    .map((e) => [
+                      e.day,
+                      e.label,
+                      e.reference,
+                      pill(
+                        e.status,
+                        e.status === "Completed" ? "green" : "amber",
+                      ),
+                      e.note,
+                      e.actor,
+                      <button
+                        className="link"
+                        onClick={() => {
+                          choose(e.asset);
+                          date(e.day);
+                          setEvidence(e.reference);
+                          show("Add attachment");
+                        }}
+                      >
+                        Attach file
+                      </button>,
+                    ])}
+                  empty="No matching service entries. Log scheduled work or a completed service."
+                />
+              </section>
             )}
             {docPage && (
               <>
@@ -1194,16 +1633,20 @@ export default function SupplierWorkspace({
                           e.name,
                           e.v,
                           pill(
-                            e.left < 0
-                              ? "Expired"
-                              : e.left <= 30
-                                ? "Due in " + e.left + " days"
-                                : "Valid",
-                            e.left < 0
-                              ? "red"
-                              : e.left <= 30
-                                ? "amber"
-                                : "green",
+                            !Number.isFinite(e.left)
+                              ? "Check date"
+                              : e.left < 0
+                                ? "Expired"
+                                : e.left <= 30
+                                  ? "Due in " + e.left + " days"
+                                  : "Valid",
+                            !Number.isFinite(e.left)
+                              ? "amber"
+                              : e.left < 0
+                                ? "red"
+                                : e.left <= 30
+                                  ? "amber"
+                                  : "green",
                           ),
                         ])}
                     />
@@ -1216,7 +1659,7 @@ export default function SupplierWorkspace({
                     </h2>
                     <div className="group">
                       {searchBox}
-                      {!kinds.includes(fileKind[page]) && (
+                      {current && (
                         <button
                           className="primary"
                           onClick={() => show("Add attachment")}
@@ -1236,27 +1679,19 @@ export default function SupplierWorkspace({
                       "Status",
                       "File",
                     ]}
-                    rows={files
-                      .filter(
-                        (f) =>
-                          (!fileKind[page] || f.kind === fileKind[page]) &&
-                          valid(f.name, f.reference, f.label, f.kind),
-                      )
-                      .map((f) => [
-                        f.name,
-                        f.kind,
-                        f.label,
-                        f.reference || "—",
-                        f.day,
-                        pill(f.status),
-                        download(f),
-                      ])}
+                    rows={fileRows.map((f) => [
+                      f.name,
+                      f.kind,
+                      f.label,
+                      f.reference || "—",
+                      f.day,
+                      pill(f.status),
+                      download(f),
+                    ])}
                     empty={
-                      kinds.includes(fileKind[page])
-                        ? "Aries has not shared any " +
-                          page.toLowerCase() +
-                          " for this month."
-                        : "No matching documents."
+                      query
+                        ? "No matching documents."
+                        : "No files for this month. Use Add attachment to upload supporting evidence."
                     }
                   />
                 </section>
@@ -1404,10 +1839,59 @@ export default function SupplierWorkspace({
                 </Panel>
               </div>
             )}
-            {[support, my].includes(page) && (
+            {page === support && (
+              <div className="two space">
+                <Panel title="How can we help?">
+                  {task(
+                    MessagesSquare,
+                    "blue",
+                    "Message your coordinator",
+                    p.area + " · " + p.category,
+                    () => go(messages),
+                  )}
+                  {task(
+                    Ticket,
+                    "amber",
+                    "Track a request",
+                    pending.length + " open · " + tickets.length + " total",
+                    () => go(my),
+                  )}
+                  {task(
+                    BookOpen,
+                    "green",
+                    "Browse guides",
+                    "Allocation, documents and billing",
+                    () => go(faq),
+                  )}
+                </Panel>
+                <Panel title="Recent support activity">
+                  {tickets.length ? (
+                    tickets
+                      .slice(0, 4)
+                      .map((t) =>
+                        task(
+                          Ticket,
+                          "blue",
+                          t.subject + " · " + t.id.slice(0, 6),
+                          t.status + " · " + format(t.at),
+                          () => showTicket(t),
+                        ),
+                      )
+                  ) : (
+                    <p>
+                      No tickets this month. Create a ticket for a tracked
+                      response from Aries.
+                    </p>
+                  )}
+                  {newTicket}
+                </Panel>
+              </div>
+            )}
+            {page === my && (
               <section className="panel space">
                 <div className="bar tools">
                   <h2>Support requests</h2>
+                  {searchBox}
                   {pill(pending.length + " open")}
                 </div>
                 <Table
@@ -1420,21 +1904,28 @@ export default function SupplierWorkspace({
                     "Status",
                     "Action",
                   ]}
-                  rows={tickets.map((t) => [
-                    "SUP-" + t.id.slice(0, 6),
-                    t.subject,
-                    t.topic,
-                    t.reference || "—",
-                    t.priority,
-                    pill(t.status, t.status === "Resolved" ? "green" : "amber"),
-                    <button className="link" onClick={() => showTicket(t)}>
-                      Open <ChevronRight />
-                    </button>,
-                  ])}
+                  rows={tickets
+                    .filter((t) =>
+                      valid(t.id, t.subject, t.topic, t.reference, t.status),
+                    )
+                    .map((t) => [
+                      "SUP-" + t.id.slice(0, 6),
+                      t.subject,
+                      t.topic,
+                      t.reference || "—",
+                      t.priority,
+                      pill(
+                        t.status,
+                        t.status === "Resolved" ? "green" : "amber",
+                      ),
+                      <button className="link" onClick={() => showTicket(t)}>
+                        Open <ChevronRight />
+                      </button>,
+                    ])}
                 />
               </section>
             )}
-            {[support, faq].includes(page) && (
+            {page === faq && (
               <div className="two space">
                 <Panel title="Frequently asked questions">
                   {[
@@ -1571,7 +2062,7 @@ export default function SupplierWorkspace({
                 <label key={key}>
                   {label}
                   <input
-                    required={key !== "gst"}
+                    required={key === "name" || key === "phone"}
                     name={key}
                     type={key === "email" ? "email" : "text"}
                     defaultValue={c[key]}
@@ -1616,6 +2107,29 @@ export default function SupplierWorkspace({
           )}
           {modal === "Ticket details" && ticket && (
             <TicketThread {...{ ticket, data, run }} />
+          )}
+          {modal === "Log service" && (
+            <form className="form" onSubmit={onSave("service")}>
+              {choice}
+              {chooseDay}
+              <label>
+                Work description
+                <input required name="reference" />
+              </label>
+              <label>
+                Progress
+                <select name="status">
+                  <option>Scheduled</option>
+                  <option>In progress</option>
+                  <option>Completed</option>
+                </select>
+              </label>
+              <label className="full">
+                Service notes
+                <textarea name="note" required />
+              </label>
+              <button className="primary">Save service</button>
+            </form>
           )}
           {modal === "Mark allocation" && current && (
             <form className="form" key={asset + day} onSubmit={onSave("mark")}>
@@ -1684,7 +2198,6 @@ export default function SupplierWorkspace({
                 />
               </label>
               <button className="primary">Save allocation</button>
-
             </form>
           )}
           {modal === "Sheet details" && current && (
@@ -1712,9 +2225,9 @@ export default function SupplierWorkspace({
                   heads={[
                     "Day",
                     "Allocation",
-                    "Vendor readings",
-                    "Aries readings",
-                    "OT",
+                    ...(fleet
+                      ? ["Vendor readings", "Aries readings", "OT"]
+                      : ["Site", "Remarks", "Recorded by"]),
                   ]}
                   rows={Array.from({ length: 31 }, (_, i) => {
                     const d = current.log.find(
@@ -1725,9 +2238,17 @@ export default function SupplierWorkspace({
                       ? [
                           i + 1,
                           d?.status || "—",
-                          d ? d.start + " – " + d.end : "—",
-                          v ? v.start + " – " + v.end : "—",
-                          v?.ot || "—",
+                          ...(fleet
+                            ? [
+                                d
+                                  ? [d.start, d.end]
+                                      .filter(Boolean)
+                                      .join(" – ") || "—"
+                                  : "—",
+                                v ? v.start + " – " + v.end : "—",
+                                v?.ot ?? "—",
+                              ]
+                            : [d?.site, d?.note, d?.actor]),
                         ]
                       : [];
                   }).filter((a) => a.length)}
@@ -1767,11 +2288,17 @@ export default function SupplierWorkspace({
                       name="kind"
                       defaultValue={fileKind[page] || "Duty slip"}
                     >
-                      {["Duty slip", "Compliance", "Maintenance", "Other"].map(
-                        (k) => (
-                          <option key={k}>{k}</option>
-                        ),
-                      )}
+                      {(fileKind[page]
+                        ? [fileKind[page]]
+                        : [
+                            "Duty slip",
+                            "Compliance",
+                            ...(fleet ? ["Maintenance"] : ["Service evidence"]),
+                            "Other",
+                          ]
+                      ).map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
                     </select>
                   </label>
                 </>
@@ -1792,7 +2319,11 @@ export default function SupplierWorkspace({
               )}
               <label>
                 Reference
-                <input name="reference" required={modal === "Sheet details"} />
+                <input
+                  name="reference"
+                  defaultValue={modal === "Add attachment" ? evidence : ""}
+                  required={modal === "Sheet details"}
+                />
               </label>
               <label className="full">
                 PDF, JPG or PNG · up to 4 MB

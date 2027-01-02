@@ -330,7 +330,7 @@ export default function VendorDesk({
       }
       const result = await api({ action: "load", org: id, month, company });
       if (n === seq.current) {
-        setData({...result, loadedMonth:month});
+        setData({ ...result, loadedMonth: month });
         choose((old) =>
           result.summaries.some((s: any) => s.id === old)
             ? old
@@ -342,7 +342,8 @@ export default function VendorDesk({
       if (e instanceof VendorSessionExpired) {
         setData(undefined);
         setSignedOut(true);
-      } else tell(e.message);
+      } else tell(e.message || "Could not load records");
+      return false;
     } finally {
       if (n === seq.current) setBusy(false);
     }
@@ -373,8 +374,7 @@ export default function VendorDesk({
         file,
       );
       if (action !== "download") {
-        await load();
-        tell("Saved successfully");
+        if ((await load()) !== false) tell("Saved successfully");
       }
       return true;
     } catch (e: any) {
@@ -425,7 +425,12 @@ export default function VendorDesk({
       <p>No entries this month.</p>
     );
   }
-  if (!company && data && data.loadedMonth !== month && !busy && notice) return <div role='alert'>{notice} <button onClick={()=>load()}>Retry</button></div>;
+  if (!company && data && data.loadedMonth !== month && !busy && notice)
+    return (
+      <div role="alert">
+        {notice} <button onClick={() => load()}>Retry</button>
+      </div>
+    );
   if (!company && data)
     return (
       <SupplierWorkspace
@@ -853,8 +858,41 @@ export default function VendorDesk({
                     )}
                     <label>
                       {page === 2 ? "Proforma number" : "Reference"}
-                      <input name="reference" required={page === 2} />
+                      <input
+                        name="reference"
+                        required={page === 2 || company}
+                      />
                     </label>
+                    {company && (
+                      <>
+                        <label>
+                          {kind === "Payment advice"
+                            ? "Paid amount"
+                            : "Document value"}{" "}
+                          (INR)
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            name="amount"
+                          />
+                        </label>
+                        {kind !== "Payment advice" && (
+                          <label>
+                            {kind === "Contract"
+                              ? "Valid through"
+                              : "Delivery due"}
+                            <input type="date" min={day} name="until" />
+                          </label>
+                        )}
+                        <label>
+                          {kind === "Payment advice"
+                            ? "Invoice reference"
+                            : "Scope / items"}
+                          <input name="note" />
+                        </label>
+                      </>
+                    )}
                     <label>
                       PDF, JPG or PNG · up to 4 MB
                       <input
@@ -893,7 +931,7 @@ export default function VendorDesk({
                       </b>{" "}
                       {download(f)}
                       <p>
-                        {f.name} · {f.actor} · {when(f.at)}
+                        {f.name} {f.note} {f.until} · {f.actor} · {when(f.at)}
                       </p>
                       {f.review && (
                         <small>

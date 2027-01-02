@@ -454,7 +454,22 @@ export async function POST(req: NextRequest) {
         day.startsWith(month + "-") &&
         Number.isFinite(Date.parse(day)) &&
         new Date(day).toISOString().slice(0, 10) === day;
-      if (action === "close" && company && !fleet && !invoice)
+      if (action === "service" && !company) {
+        if (
+          !correctDate ||
+          !event.note ||
+          !text(b.reference) ||
+          !["Scheduled", "In progress", "Completed"].includes(b.status)
+        )
+          return fail("Enter the service date, work, status and notes");
+        event = {
+          ...event,
+          day,
+          status: b.status,
+          reference: text(b.reference),
+          name: text(b.reference),
+        };
+      } else if (action === "close" && company && !fleet && !invoice)
         changes["closed/" + asset] = !info.complete;
       else if (action === "mark" && !company) {
         if (
@@ -513,17 +528,32 @@ export async function POST(req: NextRequest) {
           !(
             company
               ? ["Purchase order", "Contract", "Payment advice"]
-              : ["Proforma", "Duty slip", "Maintenance", "Compliance", "Other"]
+              : [
+                  "Proforma",
+                  "Duty slip",
+                  fleet ? "Maintenance" : "Service evidence",
+                  "Compliance",
+                  "Other",
+                ]
           ).includes(b.kind)
         )
           return fail("Choose a PDF, JPG or PNG up to 4 MB");
         const pi = b.kind === "Proforma";
         if (
-          pi &&
+          (pi || company) &&
           b.amount &&
           (!/^\d{1,10}(\.\d{1,2})?$/.test(b.amount) || +b.amount <= 0)
         )
           return fail("Invalid invoice amount");
+        if (
+          company &&
+          b.until &&
+          (!/^\d{4}-\d\d-\d\d$/.test(b.until) ||
+            !Number.isFinite(Date.parse(b.until)) ||
+            new Date(b.until).toISOString().slice(0, 10) !== b.until ||
+            b.until < day)
+        )
+          return fail("Invalid end or delivery date");
         if (pi && (!info.complete || invoice || !text(b.reference)))
           return fail("Complete the sheet and check the proforma number first");
         if (!pi && !correctDate) return fail("Choose a valid date");
@@ -552,7 +582,8 @@ export async function POST(req: NextRequest) {
             ext,
           day: pi ? month : day,
           kind: b.kind,
-          ...(pi && b.amount ? { amount: Number(b.amount) } : {}),
+          ...(company ? { until: text(b.until), note: text(b.note) } : {}),
+          ...((pi || company) && b.amount ? { amount: Number(b.amount) } : {}),
           reference: text(b.reference),
         };
         changes["files/" + id] = {

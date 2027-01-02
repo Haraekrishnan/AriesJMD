@@ -131,7 +131,12 @@ test("separate vendor session, scoped daily logs, locked usage, Dropbox and revi
   await call("mark", { status: "On duty", start: "12", end: "42" });
   assert.equal((await call("load", {}, 200, true)).days[0].end, "42");
   await call("mark", { status: "Allocated" }, 409);
-  const pi = { version: 1, reference: "TEST", amount:"42000", kind: "Proforma" };
+  const pi = {
+    version: 1,
+    reference: "TEST",
+    amount: "42000",
+    kind: "Proforma",
+  };
   await call("attach", pi, 400);
   assert.equal(uploads, 0);
   store.vehicleUsageRecords["2027-01"].records.van.isLocked = true;
@@ -158,11 +163,50 @@ test("separate vendor session, scoped daily logs, locked usage, Dropbox and revi
     (await call("load")).files.find((f) => f.id === revised.id).status,
     "Approved",
   );
-  assert.equal((await call("load")).trend.at(-1).approved,42000);
-  await call("ticket",{version:5,topic:"Operations",subject:"Test",note:"Question"});
-  const ticket=(await call("load",{},200,true)).tickets[0];
-  await call("reply",{version:6,id:ticket.id,note:"Answer"},200,true);
-  assert.ok((await call("load")).events.some(e=>e.ticket===ticket.id && e.note==="Answer"));
+  assert.equal((await call("load")).trend.at(-1).approved, 42000);
+  await call("ticket", {
+    version: 5,
+    topic: "Operations",
+    subject: "Test",
+    note: "Question",
+  });
+  const ticket = (await call("load", {}, 200, true)).tickets[0];
+  await call("reply", { version: 6, id: ticket.id, note: "Answer" }, 200, true);
+  assert.ok(
+    (await call("load")).events.some(
+      (e) => e.ticket === ticket.id && e.note === "Answer",
+    ),
+  );
+  const job = {
+    version: 7,
+    reference: "Inspection",
+    status: "Scheduled",
+    note: "Check brakes",
+  };
+  await call("service", { ...job, asset: "unknown" }, 403);
+  await call("service", { ...job, day: "2027-02-01" }, 400);
+  await call("service", job);
+  assert.ok(
+    (await call("load", {}, 200, true)).events.some(
+      (e) => e.action === "service" && e.reference === job.reference,
+    ),
+  );
+  const contract = {
+    version: 8,
+    kind: "Contract",
+    reference: "AGR",
+    amount: "5600",
+    until: "2027-03-01",
+    note: "Travel",
+  };
+  await call("attach", contract, 400);
+  await call("attach", { ...contract, until: "2026-01-01" }, 400, true);
+  await call("attach", contract, 200, true);
+  const doc = (await call("load")).files.find((f) => f.kind === "Contract");
+  assert.equal(doc.amount, 5600);
+  assert.equal(doc.until, contract.until);
+  assert.equal(doc.note, contract.note);
+  await call("download", { id: doc.id });
   await call("toggle", { email: account.email }, 200, true);
   await call("load", {}, 401);
 });
